@@ -50,9 +50,9 @@ try {
                 $mail->isSMTP();
                 
                 // >>>>> RESİMDEKİ MAVİ KUTU AYARLARI <<<<<
-                $mail->Host       = 'mail.derspros.com.tr'; // Resimde 'Giden Sunucu' kısmında yazan adres
+                $mail->Host       = 'mail.derspros.scai.tr'; // Resimde 'Giden Sunucu' kısmında yazan adres
                 $mail->SMTPAuth   = true;
-                $mail->Username   = 'noreply@derspros.com.tr'; // Oluşturduğun mail adresi
+                $mail->Username   = 'noreply@derspros.scai.tr'; // Oluşturduğun mail adresi
                 $mail->Password   = SMTP_PASSWORD;
                 
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS; // SSL kullanacağız
@@ -72,7 +72,7 @@ try {
                 $mail->setLanguage('tr');
 
                 // Alıcı ve Gönderen Ayarları
-                $mail->setFrom('noreply@derspros.com.tr', 'DersPROS Güvenlik');
+                $mail->setFrom('noreply@derspros.scai.tr', 'DersPROS Güvenlik');
                 $mail->addAddress($email, $user['first_name']);
 
                 // İçerik Ayarları

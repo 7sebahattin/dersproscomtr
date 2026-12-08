@@ -14,7 +14,7 @@
 // Harici tetikleyici (cron-job.org / UptimeRobot vb.): secrets.php içine
 //   define('CRON_TOKEN', 'uzun-rastgele-dizi');
 // ekleyin ve şu adresi 5 dakikada bir çağırtın:
-//   https://derspros.com.tr/cron_notifications.php?token=uzun-rastgele-dizi
+//   https://derspros.scai.tr/cron_notifications.php?token=uzun-rastgele-dizi
 // Böylece bildirimler site trafiğinden bağımsız, düzenli çalışır.
 $isCli = php_sapi_name() === 'cli';
 if (!$isCli && !defined('CRON_RUN')) {

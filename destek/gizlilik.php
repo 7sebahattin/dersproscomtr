@@ -55,7 +55,7 @@ include '../header.php';
         <h3 style="color: #2c3e50; margin-top: 30px; font-weight: 600;">7. İletişim</h3>
         <p>Gizlilik politikamızla ilgili her türlü soru ve görüşünüz için bize ulaşabilirsiniz:</p>
         <div style="background: #f8f9fa; padding: 15px; border-left: 4px solid #3498db; margin-top: 15px;">
-            <p style="margin: 0;"><strong>E-posta:</strong> sebahattin@derspros.com.tr</p>
+            <p style="margin: 0;"><strong>E-posta:</strong> sebahattin@derspros.scai.tr</p>
             <p style="margin: 0;"><strong>Adres:</strong> Antalya, Türkiye</p>
         </div>
 

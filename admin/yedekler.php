@@ -52,7 +52,7 @@ rsort($files);
 
   <?php if (!$files): ?>
     <div class="warn">Henüz yedek yok. cron-job.org'a şu URL'yi günde 1 kez çağırt:<br>
-      <code>https://derspros.com.tr/cron_backup.php?token=CRON_TOKEN</code><br>
+      <code>https://derspros.scai.tr/cron_backup.php?token=CRON_TOKEN</code><br>
       (ya da tarayıcıda bir kez elle açarak ilk yedeği hemen alabilirsin)</div>
   <?php else: ?>
     <table>

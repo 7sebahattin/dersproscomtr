@@ -17,9 +17,9 @@ function send_mail_notification($toEmail, $toName, $subject, $bodyContent, $link
         // --- SUNUCU AYARLARI (Çalışan En Son Ayarların) ---
         // $mail->SMTPDebug = 2; 
         $mail->isSMTP();
-        $mail->Host       = 'mail.derspros.com.tr'; 
+        $mail->Host       = 'mail.derspros.scai.tr'; 
         $mail->SMTPAuth   = true;
-        $mail->Username   = 'noreply@derspros.com.tr';
+        $mail->Username   = 'noreply@derspros.scai.tr';
         $mail->Password   = SMTP_PASSWORD;
         
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
@@ -37,7 +37,7 @@ function send_mail_notification($toEmail, $toName, $subject, $bodyContent, $link
         $mail->setLanguage('tr');
 
         // Gönderen ve Alıcı
-        $mail->setFrom('noreply@derspros.com.tr', 'DersPROS Bildirim');
+        $mail->setFrom('noreply@derspros.scai.tr', 'DersPROS Bildirim');
         $mail->addAddress($toEmail, $toName);
 
         // İçerik
