@@ -32,8 +32,14 @@ Options -Indexes
 # Bu dosyalar yalnızca giriş yapmış kullanıcılara dosya.php üzerinden sunulur.
 RewriteEngine On
 
+# ESKİ alan adı → YENİ alan adı (derspros.com.tr → derspros.scai.tr), kalıcı 301.
+# Yol ve sorgu dizesi korunur (eski cron/bookmark/PWA bağlantıları çalışmaya devam eder).
+# Yalnızca eski ana alan ve www'su eşleşir; test.derspros.com.tr gibi alt alanlara dokunmaz.
+RewriteCond %{HTTP_HOST} ^(www\.)?derspros\.com\.tr$ [NC]
+RewriteRule ^ https://derspros.scai.tr%{REQUEST_URI} [R=301,L]
+
 # www → www'suz KANONİK yönlendirme. Oturum çerezi host'a özel olduğundan
-# www.derspros.com.tr ile derspros.com.tr İKİ AYRI oturum demekti; öğretmen
+# www.derspros.scai.tr ile derspros.scai.tr İKİ AYRI oturum demekti; öğretmen
 # www'lu adreste kalınca PDF/WhatsApp gönderimi "Yetkisiz erişim" veriyordu.
 # Tek adrese sabitleyerek kökten çözülür (test alt alanında da zararsızdır).
 RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]

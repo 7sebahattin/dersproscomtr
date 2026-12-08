@@ -35,9 +35,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         try {
             // --- AYARLAR ---
             $mail->isSMTP();
-            $mail->Host       = 'mail.derspros.com.tr'; 
+            $mail->Host       = 'mail.derspros.scai.tr'; 
             $mail->SMTPAuth   = true;
-            $mail->Username   = 'noreply@derspros.com.tr'; 
+            $mail->Username   = 'noreply@derspros.scai.tr'; 
             $mail->Password   = SMTP_PASSWORD;
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS; 
             $mail->Port       = 587;
@@ -54,7 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $mail->setLanguage('tr');
 
             // --- GÖNDERİM AYARLARI ---
-            $mail->setFrom('noreply@derspros.com.tr', 'DersPROS İletişim');
+            $mail->setFrom('noreply@derspros.scai.tr', 'DersPROS İletişim');
             $mail->addAddress('info@derspros.com', 'Yönetici'); 
             $mail->addReplyTo($email, $name);
 
@@ -164,7 +164,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 </div>
                 <div class="dp-info-row">
                     <div class="dp-icon-circle"><i class="fas fa-envelope"></i></div>
-                    <div class="dp-info-text"><h6>E-Posta</h6><p>sebahattin@derspros.com.tr</p></div>
+                    <div class="dp-info-text"><h6>E-Posta</h6><p>sebahattin@derspros.scai.tr</p></div>
                 </div>
                 <div class="dp-info-row">
                     <div class="dp-icon-circle"><i class="fas fa-map-marker-alt"></i></div>

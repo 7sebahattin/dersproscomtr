@@ -3,7 +3,7 @@
  * cron_backup.php — Günlük veritabanı yedeği (saf PHP dump + gzip + rotasyon)
  *
  * KURULUM (bir kez): cron-job.org'a şu URL'yi GÜNDE 1 kez (örn. 03:30) çağırt:
- *   https://derspros.com.tr/cron_backup.php?token=CRON_TOKEN_DEGERI
+ *   https://derspros.scai.tr/cron_backup.php?token=CRON_TOKEN_DEGERI
  *
  * - Yedekler web erişimine KAPALI backups/ klasöründe tutulur (kendi .htaccess'i).
  * - Rotasyon: en yeni 7 yedek saklanır, eskisi silinir.
