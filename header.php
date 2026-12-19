@@ -207,6 +207,41 @@ try {
     </style>
 </head>
 <body class="bg-indigo-50 text-slate-700 flex flex-col min-h-screen <?php echo $isLoggedIn ? 'pb-20' : ''; ?> lg:pb-0"> 
+<?php
+// Alan adı taşınma duyurusu: yalnızca eski alan adından (derspros.com.tr) gelenlere gösterilir.
+$__host = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+if ($__host === 'derspros.com.tr' || $__host === 'www.derspros.com.tr'):
+?>
+<div id="domainMoveModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.65);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;max-width:480px;width:100%;border-radius:20px;padding:28px 24px;box-shadow:0 25px 60px rgba(0,0,0,.35);text-align:center;font-family:inherit;">
+        <div style="font-size:42px;line-height:1;margin-bottom:10px;">📢</div>
+        <h2 style="font-size:20px;font-weight:800;color:#1e293b;margin:0 0 10px;">Alan Adımız Değişiyor!</h2>
+        <p style="font-size:15px;color:#475569;margin:0 0 12px;line-height:1.5;">
+            <strong>derspros.com.tr</strong> alan adı güncellenecektir ve
+            <strong style="color:#dc2626;">25.12.2026</strong> tarihinde bu adrese erişim tamamen sonlanacaktır.
+        </p>
+        <p style="font-size:15px;color:#475569;margin:0 0 18px;line-height:1.5;">
+            Aynı kullanıcı adı ve şifrenizle
+            <a href="https://derspros.scai.tr" style="color:#4f46e5;font-weight:700;">derspros.scai.tr</a>
+            adresinden giriş yaparak kullanmaya devam edebilirsiniz.
+        </p>
+        <a href="https://derspros.scai.tr" style="display:block;background:#4f46e5;color:#fff;font-weight:700;padding:12px 16px;border-radius:12px;text-decoration:none;margin-bottom:10px;">Yeni Adrese Git</a>
+        <button type="button" id="domainMoveClose" style="background:none;border:0;color:#64748b;font-size:14px;cursor:pointer;padding:6px;">Şimdilik devam et</button>
+    </div>
+</div>
+<script>
+(function(){
+    var m=document.getElementById('domainMoveModal');
+    if(!m) return;
+    try { if(sessionStorage.getItem('domainMoveSeen')) return; } catch(e){}
+    m.style.display='flex';
+    document.getElementById('domainMoveClose').addEventListener('click',function(){
+        m.style.display='none';
+        try { sessionStorage.setItem('domainMoveSeen','1'); } catch(e){}
+    });
+})();
+</script>
+<?php endif; ?>
 
 <nav class="bg-white/95 backdrop-blur-md sticky top-0 z-50 shadow-sm border-b border-indigo-100">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
