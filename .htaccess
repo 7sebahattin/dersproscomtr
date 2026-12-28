@@ -6,7 +6,7 @@ Options -Indexes
 # Hassas yapılandırma dosyalarına doğrudan web erişimini engelle.
 # Bu dosyalar sadece başka PHP dosyaları tarafından include edilir,
 # tarayıcıdan doğrudan çağrılmaları gerekmez.
-<FilesMatch "^(db|secrets|secrets\.example|push_config|mail_helper)\.php$">
+<FilesMatch "^(db|secrets|secrets\.example|push_config|mail_helper|ai_lib|youtube_lib)\.php$">
     Require all denied
 </FilesMatch>
 

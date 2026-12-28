@@ -50,6 +50,11 @@ try {
     }
 } catch (Throwable $e) { /* şema hazır değilse sayfa eski alanlarla çalışmaya devam eder */ }
 
+// YouTube kütüphanesi + izleme takibi tabloları garanti (idempotent)
+require_once __DIR__ . '/../youtube_lib.php';
+$ytOn = false;
+try { yt_ensure_schema($pdo); $ytOn = true; } catch (Throwable $e) { error_log('yt schema: ' . $e->getMessage()); }
+
 // Öğrenci notu + gün içi sıralama kolonları garanti (idempotent)
 require_once __DIR__ . '/../task_extras_lib.php';
 task_extras_ensure_schema($pdo);
@@ -282,14 +287,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $sc = $pdo->prepare("
     SELECT si.*, t.name as topic_name, s.name as subject_name, s.category as subject_category,
            et.topic_name AS edu_topic_name, es.lesson_name AS edu_subject_name, ec.name AS edu_category_name,
-           er.type AS resource_type, er.external_url AS resource_url
+           er.type AS resource_type, er.external_url AS resource_url" . ($ytOn ? ",
+           yl.video_id AS yt_video_id, yl.title AS yt_title, yl.channel_title AS yt_channel, yl.duration_sec AS yt_duration,
+           yw.unique_sec AS yt_unique_sec, yw.duration_sec AS yt_watch_duration, yw.last_pos AS yt_last_pos" : "") . "
     FROM schedule_items si
     LEFT JOIN education_topics    et ON si.edu_topic_id = et.id
     LEFT JOIN education_subjects  es ON et.subject_id = es.id
     LEFT JOIN education_categories ec ON es.category_id = ec.id
     LEFT JOIN coaching_topics t ON si.topic_id = t.id
     LEFT JOIN coaching_subjects s ON t.subject_id = s.id
-    LEFT JOIN education_resources er ON si.resource_id = er.id
+    LEFT JOIN education_resources er ON si.resource_id = er.id" . ($ytOn ? "
+    LEFT JOIN yt_library yl ON yl.id = si.yt_library_id
+    LEFT JOIN yt_watch   yw ON yw.schedule_item_id = si.id AND (yl.id IS NULL OR yw.video_id = yl.video_id)" : "") . "
     WHERE si.student_id = ? AND si.date BETWEEN ? AND ?
     ORDER BY si.date ASC, si.item_order ASC, si.id ASC
 ");

@@ -36,6 +36,8 @@ foreach (($raw_items ?? []) as $it) {
         'custom_subject' => (string)($it['custom_subject'] ?? ''),
         'custom_topic'   => (string)($it['custom_topic'] ?? ''),
         'resource_id'    => $it['resource_id'] ?? null,
+        'yt_library_id'  => !empty($it['yt_library_id']) ? (int)$it['yt_library_id'] : null,
+        'yt_duration'    => (int)($it['yt_duration'] ?? 0),
         'resource_title' => (string)($it['resource_title'] ?? ''),
         'resource_type'  => (string)($it['resource_type'] ?? ''),
         'category'       => (string)$category,
@@ -51,6 +53,14 @@ foreach (($raw_items ?? []) as $it) {
         'student_note_read_at' => $it['student_note_read_at'] ?? null,
     ];
 }
+
+// Bu öğrenciye daha önce verilmiş kütüphane videoları (listede "✓ verildi")
+$psYtGiven = [];
+try {
+    $q = $pdo->prepare("SELECT DISTINCT yt_library_id FROM schedule_items WHERE student_id = ? AND yt_library_id IS NOT NULL");
+    $q->execute([$sid]);
+    $psYtGiven = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+} catch (Throwable $e) {}
 ?>
 <style>
 /* Hafta tahtasının yatay kaydırma çubuğu — daha belirgin */
@@ -79,12 +89,13 @@ foreach (($raw_items ?? []) as $it) {
         <div class="w-[290px] flex-shrink-0 bg-white border-r border-slate-200 flex flex-col min-h-0">
 
             <!-- Sekmeler -->
-            <div class="flex p-1.5 gap-1 border-b border-slate-100 flex-shrink-0 text-[10px] font-bold">
+            <div class="flex p-1.5 gap-0.5 border-b border-slate-100 flex-shrink-0 text-[10px] font-bold">
                 <!-- GÖREV SEÇ = eski Müfredat + Manuel birleşimi (iç ad 'mufredat' korunur) -->
-                <button type="button" data-pstab="mufredat" class="ps-tab flex-1 py-2 rounded-lg bg-[#ec9731] text-white transition">🎯 GÖREV SEÇ</button>
-                <button type="button" data-pstab="kaynak"   class="ps-tab flex-1 py-2 rounded-lg text-slate-500 hover:text-[#223488] transition">🔗 KAYNAK</button>
+                <button type="button" data-pstab="mufredat" class="ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight bg-[#ec9731] text-white transition">🎯 GÖREV SEÇ</button>
+                <button type="button" data-pstab="kaynak"   class="ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight text-slate-500 hover:text-[#223488] transition">🔗 KAYNAK</button>
+                <button type="button" data-pstab="youtube"  class="ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight text-slate-500 hover:text-[#223488] transition">📺 YOUTUBE</button>
                 <!-- Sepet: Analiz'den + ile eklenen konular (kompakt, rozetli) -->
-                <button type="button" data-pstab="sepet" class="ps-tab relative shrink-0 px-2.5 py-2 rounded-lg text-slate-500 hover:text-[#223488] transition" title="Sepet — Analiz sekmesinden eklenen konular">
+                <button type="button" data-pstab="sepet" class="ps-tab relative shrink-0 px-2 py-2 rounded-lg text-slate-500 hover:text-[#223488] transition" title="Sepet — Analiz sekmesinden eklenen konular">
                     🧺<span id="psBasketCount" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-black leading-4 text-center"></span>
                 </button>
             </div>
@@ -93,18 +104,21 @@ foreach (($raw_items ?? []) as $it) {
             <div id="psPresetBox" class="border-b border-[#223488]/30 bg-[#223488]/5 p-2.5 space-y-2 flex-shrink-0">
                 <span id="psPresetLabel" class="text-[9px] font-black text-[#223488] uppercase tracking-wider block">🖊 Aktif Kalem</span>
 
+                <!-- YouTube sekmesinde tür/miktar yerine görünür (video görevde ikisi de sabittir) -->
+                <p id="psPresetVideo" class="hidden text-[10px] font-bold text-red-600">🎬 Video görev — tür/miktar sabittir.</p>
+
                 <!-- Tür: tam genişlik, tek-görev modalındaki gibi -->
-                <div class="grid grid-cols-2 gap-1.5">
+                <div class="ps-pen-type grid grid-cols-2 gap-1.5">
                     <button type="button" id="psPresetSoru" onclick="psSetPresetType('soru')" class="py-2 rounded-lg text-xs font-black transition bg-[#223488] text-white">❓ Soru</button>
                     <button type="button" id="psPresetKonu" onclick="psSetPresetType('konu')" class="py-2 rounded-lg text-xs font-black transition bg-white border-2 border-slate-200 text-slate-500">📖 Konu</button>
                 </div>
 
                 <!-- Hızlı miktar çipleri (Soru/Konu için ayrı setler — JS ile üretilir) -->
-                <div id="psAmountChips" class="flex flex-wrap gap-1"></div>
+                <div id="psAmountChips" class="ps-pen-type flex flex-wrap gap-1"></div>
 
                 <!-- Miktar + Zaman -->
-                <div class="grid grid-cols-2 gap-1.5">
-                    <div>
+                <div id="psPenRow" class="grid grid-cols-2 gap-1.5">
+                    <div class="ps-pen-type">
                         <label class="block text-[8px] font-bold text-slate-400 uppercase mb-0.5">Miktar</label>
                         <input type="number" id="psPresetAmount" min="1" value="20" class="w-full bg-white border border-slate-200 rounded-lg text-[12px] font-black text-slate-800 text-center py-1.5 outline-none focus:border-[#ec9731]">
                     </div>
@@ -131,6 +145,31 @@ foreach (($raw_items ?? []) as $it) {
                 </div>
                 <div class="ps-pane hidden" data-pspane="kaynak">
                     <select id="psRes" class="w-full bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-2 outline-none focus:border-[#223488]"><option value="" disabled selected>Kaynak seçiniz...</option></select>
+                </div>
+                <!-- YOUTUBE: ortak video kütüphanesi -->
+                <div class="ps-pane hidden space-y-2" data-pspane="youtube">
+                    <div id="psYtFilter" class="space-y-1.5">
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <select id="psYtCat" class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-2 outline-none focus:border-[#223488] disabled:opacity-50"><option value="">Alan...</option></select>
+                            <select id="psYtSubj" disabled class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-2 outline-none focus:border-[#223488] disabled:opacity-50"><option value="">Ders...</option></select>
+                        </div>
+                    </div>
+                    <div id="psYtQuick" class="hidden space-y-1.5 bg-red-50/60 border border-red-100 rounded-lg p-2">
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <select data-yq="cat" class="w-full min-w-0 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-1.5 outline-none focus:border-[#223488] disabled:opacity-50"></select>
+                            <select data-yq="subj" class="w-full min-w-0 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-1.5 outline-none focus:border-[#223488] disabled:opacity-50"></select>
+                        </div>
+                        <select data-yq="topic" class="w-full min-w-0 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-1.5 outline-none focus:border-[#223488] disabled:opacity-50"></select>
+                        <input data-yq="url" type="url" autocomplete="off" placeholder="YouTube video linki" class="w-full min-w-0 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-1.5 outline-none focus:border-[#223488] disabled:opacity-50">
+                        <input id="psYtNote" maxlength="255" placeholder="Koç notu (yalnız bu öğrenciye)" class="js-upper w-full min-w-0 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700 p-1.5 outline-none focus:border-[#223488] disabled:opacity-50">
+                        <button type="button" data-yq="add" class="w-full py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-black transition disabled:opacity-50">Ekle</button>
+                        <p data-yq="msg" class="hidden text-[10px] font-bold text-red-600"></p>
+                        <p class="text-[9px] text-slate-500 leading-snug">Video ortak kütüphaneye de eklenir, tüm koçlar görebilir.</p>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" id="psYtQuickBtn" class="text-[10px] font-black text-red-600 hover:text-red-700 transition">＋ Hızlı link ekle</button>
+                        <label id="psYtMineWrap" class="flex items-center gap-1 text-[10px] font-bold text-slate-500 cursor-pointer select-none"><input type="checkbox" id="psYtMine" class="accent-[#223488]"> Sadece benim</label>
+                    </div>
                 </div>
                 <div class="ps-pane hidden" data-pspane="sepet">
                     <div class="flex items-center justify-between gap-2">
@@ -224,6 +263,8 @@ foreach (($raw_items ?? []) as $it) {
     ?>;
     var DRAFT_KEY  = 'psDraft:' + SID + ':' + WEEK[0];
     var PRESET_KEY = 'psPreset';
+    var YT_KEY     = 'psYt';            // YouTube sekmesinde son seçilen alan/ders
+    var YT_GIVEN   = <?php echo json_encode($psYtGiven); ?>;
     var BASKET_KEY = 'psBasket:' + SID; // Analiz'den + ile eklenen konular (haftadan bağımsız)
 
     // ── SEPET: Analiz sekmesindeki + butonlarıyla dolan, sürüklenince düşen kuyruk ──
@@ -266,7 +307,7 @@ foreach (($raw_items ?? []) as $it) {
     if (!studio) return;
 
     // ── Durum ──
-    var cards = [];        // {uid,id,date,category,subject,topic,edu_topic_id,custom_subject,custom_topic,resource_id,resource_title,resource_type,action_type,amount,time_note,task_note,status,item_order,deleted}
+    var cards = [];        // {uid,id,date,category,subject,topic,edu_topic_id,custom_subject,custom_topic,resource_id,yt_library_id,yt_duration,resource_title,resource_type,action_type,amount,time_note,task_note,status,item_order,deleted}
     var original = {};     // id -> ilk sunucu hali (diff için)
     var pills = [];        // manuel haplar (oturumluk)
     var uidSeq = 1;
@@ -553,13 +594,14 @@ foreach (($raw_items ?? []) as $it) {
         var sm = STATUS_META[c.status] || STATUS_META.bekliyor;
         var actMeta = { soru:['Soru','bg-[#223488]'], konu:['Dakika','bg-[#ec9731]'], video:['Video','bg-red-600'] };
         var am = actMeta[c.action_type] || actMeta.soru;
+        var dur = c.yt_library_id ? window.ytDur(c.yt_duration) : '';
         el.className = 'ps-card group rounded-lg border-l-4 border p-2 shadow-sm cursor-pointer transition hover:shadow-md ' + sm[1] +
                        (isNew ? ' ring-2 ring-indigo-200' : (isMod ? ' ring-2 ring-amber-200' : '')) +
                        (noteUnread ? ' stu-note-ring' : '');
         el.draggable = true;
         el.innerHTML =
             '<div class="flex items-center justify-between gap-1 mb-0.5">' +
-                '<span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded ' + (c.resource_title ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-[#223488] text-white') + ' truncate min-w-0 max-w-[110px]">' + esc(c.resource_title || c.category || 'Diğer') + '</span>' +
+                '<span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded ' + (c.resource_title ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-[#223488] text-white') + ' truncate min-w-0 max-w-[110px]">' + (c.yt_library_id ? '📺 YOUTUBE' : esc(c.resource_title || c.category || 'Diğer')) + '</span>' +
                 '<span class="flex items-center gap-1 shrink-0">' +
                     '<button type="button" class="ps-up text-[9px] leading-none px-0.5 py-0.5 rounded text-[#223488] hover:bg-indigo-100 disabled:opacity-20 disabled:cursor-default transition" title="Yukarı taşı" aria-label="Yukarı taşı"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
                     '<button type="button" class="ps-down text-[9px] leading-none px-0.5 py-0.5 rounded text-[#223488] hover:bg-indigo-100 disabled:opacity-20 disabled:cursor-default transition" title="Aşağı taşı" aria-label="Aşağı taşı"' + (isLast ? ' disabled' : '') + '>▼</button>' +
@@ -571,8 +613,9 @@ foreach (($raw_items ?? []) as $it) {
             '</div>' +
             '<p class="text-[11px] font-extrabold text-slate-900 leading-tight break-words">' + esc(c.subject || '-') + '</p>' +
             '<p class="text-[10px] font-semibold text-[#314595] leading-snug break-words">' + esc(c.topic || '-') + '</p>' +
+            (c.yt_library_id && c.resource_title ? '<p class="text-[9px] font-semibold text-slate-600 leading-snug break-words line-clamp-2 mt-0.5" title="' + esc(c.resource_title) + '">' + esc(c.resource_title) + '</p>' : '') +
             '<div class="flex items-center gap-1 mt-1 flex-wrap">' +
-                '<span class="' + am[1] + ' text-white rounded px-1.5 py-[1px] text-[8px] font-black">' + c.amount + ' ' + am[0] + '</span>' +
+                '<span class="' + am[1] + ' text-white rounded px-1.5 py-[1px] text-[8px] font-black">' + c.amount + ' ' + am[0] + (dur ? ' · ' + dur : '') + '</span>' +
                 (c.time_note ? '<span class="text-[8px] font-bold text-[#ec9731]">⏰' + esc(c.time_note) + '</span>' : '') +
                 (c.task_note ? '<span class="text-[8px] font-bold text-amber-700 truncate max-w-[80px]">📝' + esc(c.task_note) + '</span>' : '') +
                 // Kapalıyken sağ altta "tıklayınca açılır" ipucu
@@ -603,7 +646,7 @@ foreach (($raw_items ?? []) as $it) {
                 edu_topic_id: c.edu_topic_id,
                 custom_subject: c.custom_subject || c.subject, custom_topic: c.custom_topic || c.topic,
                 edu_subject_name: c.subject, edu_topic_name: c.topic,
-                resource_id: c.resource_id, resource_title: c.resource_title, resource_type: c.resource_type
+                resource_id: c.resource_id, yt_library_id: c.yt_library_id, resource_title: c.resource_title, resource_type: c.resource_type
             }, c.category || '');
         });
         // Tıkla → yerinde düzenleyici
@@ -714,29 +757,41 @@ foreach (($raw_items ?? []) as $it) {
             if (!raw) return;
             ev.preventDefault();
             var p; try { p = JSON.parse(raw); } catch(e){ return; }
-            var isVideo = (p.resource_type === 'video' && p.resource_id);
+            // Konu grubu bırakıldıysa içindeki videolar sırayla eklenir
+            var list = Array.isArray(p.yt_items) ? p.yt_items : [p];
+            if (list.length > 10 && !confirm(list.length + ' video bu güne eklenecek. Devam?')) return;
+            addFromPalette(list, zone.dataset.date, beforeUid);
+            // Sepetten sürüklendiyse konu sepetten düşer (planlama kuyruğu mantığı)
+            if (p.fromBasket && p.edu_topic_id) window.psBasketRemove(p.edu_topic_id);
+        });
+    });
+
+    // Paletten gelen konu/videoları kalemdeki ayarlarla karta çevirip güne ekler
+    function addFromPalette(list, date, beforeUid){
+        list.forEach(function(p, i){
+            var isVideo = !!p.yt_library_id || (p.resource_type === 'video' && !!p.resource_id);
             placeCard({
-                uid: 'n'+(uidSeq++), id: null, date: zone.dataset.date,
+                uid: 'n'+(uidSeq++), id: null, date: date,
                 category: p.category || (p.edu_topic_id ? '' : 'Diğer'),
                 subject: p.subject || '', topic: p.topic || '',
                 edu_topic_id: p.edu_topic_id || null,
                 custom_subject: p.subject || '', custom_topic: p.topic || '',
-                resource_id: p.resource_id || null, resource_title: p.resource_title || '',
-                resource_type: p.resource_type || '',
+                resource_id: p.resource_id || null, yt_library_id: p.yt_library_id || null, yt_duration: p.yt_duration || 0,
+                resource_title: p.resource_title || '', resource_type: p.resource_type || '',
                 action_type: isVideo ? 'video' : preset.action_type,
                 amount: isVideo ? 1 : preset.amount,
-                time_note: preset.time_note || '', task_note: preset.task_note || '',
+                // Toplu bırakmada saat yalnız ilk videoya yazılır, not hepsine
+                time_note: i ? '' : (preset.time_note || ''), task_note: p.task_note || preset.task_note || '',
                 status: 'bekliyor', deleted: false
-            }, zone.dataset.date, beforeUid);
-            // Sepetten sürüklendiyse konu sepetten düşer (planlama kuyruğu mantığı)
-            if (p.fromBasket && p.edu_topic_id) window.psBasketRemove(p.edu_topic_id);
-            // Zaman/Not yalnızca BU kart için kullanılsın — peş peşe sürüklemede
-            // bir sonraki karta yapışmasın. Tür/Miktar bilerek sıfırlanmaz (sticky).
-            preset.time_note = ''; preset.task_note = '';
-            savePreset(); syncPresetUI();
-            renderBoard();
+            }, date, beforeUid);
         });
-    });
+        // Zaman/Not yalnızca BU bırakma için kullanılsın — peş peşe sürüklemede
+        // bir sonraki karta yapışmasın. Tür/Miktar bilerek sıfırlanmaz (sticky).
+        preset.time_note = ''; preset.task_note = '';
+        savePreset(); syncPresetUI();
+        renderBoard();
+        if (activeTab() === 'youtube') renderTopicList(); // "✓ verildi" işareti güncellensin
+    }
 
     // ── Palet: sekmeler ──
     var currentTab = 'mufredat';
@@ -746,11 +801,18 @@ foreach (($raw_items ?? []) as $it) {
             document.querySelectorAll('#plannerStudio .ps-tab').forEach(function(b){
                 var on = b === btn;
                 // Sepet sekmesi kompakt (rozetli); diğerleri tam genişlik
-                var base = (b.dataset.pstab === 'sepet') ? 'ps-tab relative shrink-0 px-2.5 py-2 rounded-lg transition ' : 'ps-tab flex-1 py-2 rounded-lg transition ';
+                var base = (b.dataset.pstab === 'sepet') ? 'ps-tab relative shrink-0 px-2 py-2 rounded-lg transition ' : 'ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight transition ';
                 b.className = base + (on ? 'bg-[#ec9731] text-white' : 'text-slate-500 hover:text-[#223488]');
             });
             document.querySelectorAll('#plannerStudio .ps-pane').forEach(function(p){ p.classList.toggle('hidden', p.dataset.pspane !== btn.dataset.pstab); });
+            var yt = currentTab === 'youtube';
+            // Video görevde tür/miktar sabit: kalemde yalnız zaman ve not kalır
+            document.querySelectorAll('#plannerStudio .ps-pen-type').forEach(function(el){ el.classList.toggle('hidden', yt); });
+            document.getElementById('psPenRow').classList.toggle('grid-cols-2', !yt);
+            document.getElementById('psPresetVideo').classList.toggle('hidden', !yt);
+            document.getElementById('psSearch').placeholder = yt ? '🔍 Konu, video ya da kanal ara...' : '🔍 Konu yaz...';
             if (currentTab === 'kaynak') loadResources();
+            if (yt) loadYtTree();
             renderTopicList();
         });
     });
@@ -880,6 +942,167 @@ foreach (($raw_items ?? []) as $it) {
         }).catch(function(){ renderTopicList(); });
     });
 
+    // ── Palet: YOUTUBE — ortak kütüphane; ders seçilince konu konu video listesi ──
+    var ytCat = document.getElementById('psYtCat'), ytSubj = document.getElementById('psYtSubj'), ytMine = document.getElementById('psYtMine');
+    var ytTree = [], ytRows = [], ytBusy = false, ytErr = '', ytSeq = 0;
+    var ytOpen = {};       // konu id -> açık/kapalı (elle değiştirilenler)
+    var ytLast = null;     // hızlı eklenen son video {row, created, day, added}
+    var ytPref = {};       // {cat, subj, mine}
+    try { ytPref = JSON.parse(localStorage.getItem(YT_KEY) || '') || {}; } catch(e){}
+    ytMine.checked = !!ytPref.mine;
+
+    function ytToRow(v){ // kütüphane kaydı → palet satırı (drop yükü)
+        return { yt_library_id: v.id, yt_duration: v.duration_sec || 0, edu_topic_id: v.topic_id, category: v.category_name, subject: v.lesson_name, topic: v.topic_name,
+                 resource_id: null, resource_title: v.title, resource_type: 'video', channel: v.channel_title || '', maarif: v.is_maarif, playable: v.is_playable };
+    }
+    function ytFillSubj(){
+        var c = ytTree.find(function(x){ return String(x.id) === ytCat.value; });
+        ytSubj.innerHTML = window.ytOptions(c ? c.subjects : [], 'Ders...');
+        ytSubj.disabled = !c;
+    }
+    function ytSavePref(){
+        ytPref = { cat: ytCat.value || ytPref.cat, subj: ytSubj.value || ytPref.subj, mine: ytMine.checked };
+        try { localStorage.setItem(YT_KEY, JSON.stringify(ytPref)); } catch(e){}
+    }
+    // Ağacı tazeler (YouTube sayfasından yeni video eklenmiş olabilir), son seçimi geri kurar
+    function loadYtTree(){
+        ytErr = ''; var seq = ++ytSeq;
+        ytBusy = !ytRows.length;
+        return window.ytGet({ action:'library_tree', scope: ytMine.checked ? 'mine' : 'system' }).then(function(j){
+            if (seq !== ytSeq) return;
+            if (!j.ok) throw new Error(j.error);
+            ytTree = j.data;
+            ytCat.innerHTML = window.ytOptions(ytTree, ytTree.length ? 'Alan...' : 'Video yok');
+            ytCat.value = String(ytPref.cat || ''); if (ytCat.selectedIndex < 0) ytCat.value = '';
+            ytFillSubj();
+            ytSubj.value = String(ytPref.subj || ''); if (ytSubj.selectedIndex < 0) ytSubj.value = '';
+            loadYtRows();
+        }).catch(function(e){ if (seq === ytSeq) { ytBusy = false; ytErr = e.message || 'Bağlantı hatası.'; renderTopicList(); } });
+    }
+    function loadYtRows(){
+        var seq = ++ytSeq;
+        if (!ytSubj.value) { ytRows = []; ytBusy = false; renderTopicList(); return; }
+        window.ytGet({ action:'library', subject_id: ytSubj.value, scope: ytMine.checked ? 'mine' : 'system' }).then(function(j){
+            if (seq !== ytSeq) return;
+            if (!j.ok) throw new Error(j.error);
+            ytRows = j.data.map(ytToRow); ytBusy = false; renderTopicList();
+        }).catch(function(e){ if (seq === ytSeq) { ytBusy = false; ytErr = e.message || 'Bağlantı hatası.'; renderTopicList(); } });
+    }
+    ytCat.addEventListener('change', function(){ ytFillSubj(); ytPref.subj = ''; ytRows = []; ytErr = ''; ytSavePref(); loadYtRows(); });
+    ytSubj.addEventListener('change', function(){ ytRows = []; ytErr = ''; ytBusy = true; ytSavePref(); renderTopicList(); loadYtRows(); });
+    ytMine.addEventListener('change', function(){ ytSavePref(); ytRows = []; loadYtTree(); renderTopicList(); });
+
+    // Hızlı link: açıkken filtreler gizlenir (formun kendi alan/ders seçimi var)
+    function ytQuickToggle(open){
+        document.getElementById('psYtQuick').classList.toggle('hidden', !open);
+        document.getElementById('psYtFilter').classList.toggle('hidden', open);
+        document.getElementById('psYtMineWrap').classList.toggle('hidden', open);
+        document.getElementById('psYtQuickBtn').textContent = open ? '✕ Kapat' : '＋ Hızlı link ekle';
+        if (open) ytQuick.open(ytCat.value, ytSubj.value);
+    }
+    var ytQuick = window.ytQuickForm(document.getElementById('psYtQuick'), function(v, created){
+        var noteEl = document.getElementById('psYtNote'), row = ytToRow(v);
+        row.task_note = trUp(noteEl.value.trim()); noteEl.value = '';
+        ytLast = { row: row, created: created, added: '' };
+        ytPref.cat = v.category_id; ytPref.subj = v.subject_id; // liste eklenen dersi göstersin
+        ytQuickToggle(false);
+        document.getElementById('psSearch').value = '';
+        loadYtTree();
+        renderTopicList();
+        document.getElementById('psTopicList').scrollTop = 0;
+    });
+    document.getElementById('psYtQuickBtn').addEventListener('click', function(){
+        ytQuickToggle(document.getElementById('psYtQuick').classList.contains('hidden'));
+    });
+
+    function ytRowEl(t, given){
+        var el = document.createElement('div'), dur = window.ytDur(t.yt_duration);
+        el.draggable = true;
+        el.className = 'ps-yt-row px-2 py-1.5 rounded-lg border border-slate-100 bg-white cursor-grab active:cursor-grabbing transition select-none hover:border-red-300 hover:bg-red-50/40';
+        el.title = t.subject + ' › ' + t.topic + '\n' + t.resource_title + (t.playable ? '' : '\n⚠ Bu video site içinde oynatılamıyor.');
+        el.innerHTML = '<p class="text-[10px] font-bold text-slate-700 leading-snug break-words line-clamp-2">' + esc(t.resource_title) + '</p>' +
+            '<div class="flex items-center gap-1 mt-0.5 text-[9px] font-semibold text-slate-400">' +
+                '<span class="truncate min-w-0">' + esc(t.channel) + '</span>' +
+                (dur ? '<span class="shrink-0">' + (t.channel ? '· ' : '') + dur + '</span>' : '') +
+                '<span class="ml-auto shrink-0 flex items-center gap-1">' +
+                    (t.playable ? '' : '<span class="text-amber-600" title="Site içinde oynatılamıyor">⚠</span>') +
+                    (t.maarif ? '<span class="font-black text-teal-700 bg-teal-50 border border-teal-100 rounded px-1">Maarif</span>' : '') +
+                    (given[t.yt_library_id] ? '<span class="font-black text-emerald-600 bg-emerald-50 border border-emerald-100 rounded px-1">✓ verildi</span>' : '') +
+                '</span></div>';
+        el.addEventListener('dragstart', function(ev){
+            ev.dataTransfer.setData('text/ps-topic', JSON.stringify(t));
+            ev.dataTransfer.effectAllowed = 'copy';
+        });
+        return el;
+    }
+    // Hızlı eklenen video: sürüklenebilir satır + sürüklemeden güne ekleme
+    function ytLastEl(given){
+        var box = document.createElement('div'), today = '<?php echo date('Y-m-d'); ?>';
+        if (!ytLast.day) ytLast.day = WEEK.indexOf(today) !== -1 ? today : WEEK[0];
+        box.className = 'rounded-xl border-2 border-[#ec9731] bg-[#fdf3e7] p-1.5 space-y-1.5 mb-2';
+        box.innerHTML = '<div class="flex items-center justify-between gap-1 px-0.5">' +
+                '<span class="text-[9px] font-black text-[#d68625]">' + (ytLast.created ? '✓ Kütüphaneye eklendi' : '✓ Kütüphanede zaten vardı') + '</span>' +
+                '<button type="button" class="ps-yt-close text-[10px] font-black text-slate-400 hover:text-red-500 px-1" title="Kapat">✕</button></div>' +
+            '<div class="ps-yt-slot"></div>' +
+            (ytLast.row.task_note ? '<p class="text-[9px] font-bold text-amber-700 px-0.5 break-words">📝 ' + esc(ytLast.row.task_note) + '</p>' : '') +
+            '<div class="flex gap-1">' +
+                '<select class="ps-yt-day flex-1 min-w-0 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-700 p-1.5 outline-none">' + WEEK.map(function(d){
+                    var dt = new Date(d + 'T12:00:00');
+                    return '<option value="' + d + '"' + (d === ytLast.day ? ' selected' : '') + '>' + dt.getDate() + ' ' + esc(dt.toLocaleDateString('tr-TR', { weekday:'long' })) + '</option>';
+                }).join('') + '</select>' +
+                '<button type="button" class="ps-yt-add shrink-0 px-3 rounded-lg bg-[#ec9731] hover:bg-[#d68625] text-white text-[10px] font-black transition">Güne ekle</button></div>' +
+            (ytLast.added ? '<p class="text-[9px] font-bold text-emerald-700 px-0.5">✓ ' + esc(ytLast.added) + '</p>' : '');
+        box.querySelector('.ps-yt-slot').appendChild(ytRowEl(ytLast.row, given));
+        box.querySelector('.ps-yt-close').addEventListener('click', function(){ ytLast = null; renderTopicList(); });
+        var day = box.querySelector('.ps-yt-day');
+        day.addEventListener('change', function(){ ytLast.day = day.value; });
+        box.querySelector('.ps-yt-add').addEventListener('click', function(){
+            ytLast.added = day.options[day.selectedIndex].text + ' gününe eklendi. Haftayı Kaydet ile onayla.';
+            addFromPalette([ytLast.row], day.value, null);
+        });
+        return box;
+    }
+    function renderYtList(list, q){
+        var given = {}, groups = [], last = null, top = list.scrollTop;
+        YT_GIVEN.forEach(function(id){ given[id] = 1; });
+        cards.forEach(function(c){ if (c.yt_library_id && !c.deleted) given[c.yt_library_id] = 1; });
+        list.innerHTML = '';
+        if (ytLast) list.appendChild(ytLastEl(given));
+        var hint = function(html){ list.insertAdjacentHTML('beforeend', '<p class="ps-list-hint text-center text-[10px] text-slate-400 font-medium py-8">' + html + '</p>'); };
+        if (ytErr)  { hint('⚠ ' + esc(ytErr)); return; }
+        if (ytBusy) { hint('Yükleniyor...'); return; }
+        if (!ytTree.length) {
+            hint(ytMine.checked ? 'Henüz kendi eklediğin video yok.' : 'Kütüphanede henüz video yok.<br><a href="<?php echo BASE_URL; ?>/koc/youtube.php" class="font-bold text-red-600 underline">YouTube sayfasından</a> ya da<br><b>＋ Hızlı link ekle</b> ile ekle.');
+            return;
+        }
+        if (!ytSubj.value) { hint('Alan ve ders seçince videolar<br>konu konu burada listelenir.<br><b>Videoyu ya da konu başlığını<br>güne sürükle.</b>'); return; }
+        ytRows.forEach(function(t){
+            if (q && trUp(t.topic).indexOf(q) === -1 && trUp(t.resource_title).indexOf(q) === -1 && trUp(t.channel).indexOf(q) === -1) return;
+            if (!last || last.id !== t.edu_topic_id) groups.push(last = { id: t.edu_topic_id, name: t.topic, rows: [] });
+            last.rows.push(t);
+        });
+        if (!groups.length) { hint(q ? 'Eşleşen video yok.' : 'Bu derste video yok.'); return; }
+        groups.forEach(function(g){
+            // Az video varsa ya da arama yapılıyorsa gruplar açık gelir
+            var open = q ? true : (ytOpen[g.id] !== undefined ? ytOpen[g.id] : ytRows.length <= 15);
+            var head = document.createElement('div');
+            head.draggable = true;
+            head.className = 'ps-yt-head flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#223488]/[0.07] hover:bg-[#223488]/[0.12] cursor-grab active:cursor-grabbing select-none transition';
+            head.title = g.name + '\nTıkla: aç/kapat · Güne sürükle: ' + g.rows.length + ' videonun tümünü ekle';
+            head.innerHTML = '<span class="text-[9px] text-[#223488]">' + (open ? '▾' : '▸') + '</span>' +
+                '<span class="flex-1 min-w-0 truncate text-[10px] font-black text-[#223488]">' + esc(g.name) + '</span>' +
+                '<span class="shrink-0 text-[9px] font-black text-[#223488] bg-white rounded px-1.5">' + g.rows.length + '</span>';
+            head.addEventListener('click', function(){ if (!q) { ytOpen[g.id] = !open; renderTopicList(); } });
+            head.addEventListener('dragstart', function(ev){
+                ev.dataTransfer.setData('text/ps-topic', JSON.stringify({ yt_items: g.rows }));
+                ev.dataTransfer.effectAllowed = 'copy';
+            });
+            list.appendChild(head);
+            if (open) g.rows.forEach(function(t){ list.appendChild(ytRowEl(t, given)); });
+        });
+        list.scrollTop = top;
+    }
+
     // ── Özel konu hapları (eski Manuel sekmesinin yerine, Görev Seç içinde) ──
     // Konu arama kutusuna yazılan metin eşleşmezse "＋ özel konu ekle" satırı çıkar.
     function addCustomPill(topicText){
@@ -902,6 +1125,7 @@ foreach (($raw_items ?? []) as $it) {
         var list = document.getElementById('psTopicList');
         var tab = activeTab();
         var q = trUp(document.getElementById('psSearch').value.trim());
+        if (tab === 'youtube') { renderYtList(list, q); return; }
         // Görev Seç: müfredat konuları + özel haplar birlikte listelenir
         var rows = tab === 'mufredat' ? topics.concat(pills) : (tab === 'kaynak' ? resTopics : (tab === 'sepet' ? basket : []));
         list.innerHTML = '';
@@ -971,13 +1195,13 @@ foreach (($raw_items ?? []) as $it) {
         var btn = document.getElementById('psSaveBtn');
         btn.disabled = true; var old = btn.innerHTML; btn.innerHTML = '⏳ Kaydediliyor...';
         var ops = {
-            create: d.news.map(function(c){ return { date:c.date, amount:c.amount, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, resource_title:c.resource_title, item_order:c.item_order }; }),
+            create: d.news.map(function(c){ return { date:c.date, amount:c.amount, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, yt_library_id:c.yt_library_id || null, resource_title:c.resource_title, item_order:c.item_order }; }),
             update: Object.keys(d.mods).map(function(id){
                 var c = cards.find(function(x){ return x.id == id; }), ch = d.mods[id];
                 // Yalnız gün/sıra değiştiyse konum gönderilir: öğrencinin bu arada girdikleri ezilmez
                 if (Object.keys(ch).every(function(f){ return f === 'date' || f === 'item_order'; }))
                     return { id: parseInt(id,10), date:c.date, item_order:ch.item_order };
-                return { id: parseInt(id,10), date:c.date, amount:ch.amount, item_order:ch.item_order, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, resource_title:c.resource_title };
+                return { id: parseInt(id,10), date:c.date, amount:ch.amount, item_order:ch.item_order, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, yt_library_id:c.yt_library_id || null, resource_title:c.resource_title };
             }),
             delete: d.dels
         };
@@ -1025,7 +1249,7 @@ foreach (($raw_items ?? []) as $it) {
                 category: it.category || 'Diğer', subject: it.subject || '', topic: it.topic || '',
                 edu_topic_id: it.edu_topic_id || null,
                 custom_subject: it.custom_subject || it.subject || '', custom_topic: it.custom_topic || it.topic || '',
-                resource_id: it.resource_id || null, resource_title: it.resource_title || '', resource_type: it.resource_type || '',
+                resource_id: it.resource_id || null, yt_library_id: it.yt_library_id || null, resource_title: it.resource_title || '', resource_type: it.resource_type || '',
                 action_type: it.action_type || 'soru', amount: parseInt(it.amount, 10) || 1,
                 time_note: it.time_note || '', task_note: it.task_note || '',
                 status: 'bekliyor', deleted: false
@@ -1060,7 +1284,7 @@ foreach (($raw_items ?? []) as $it) {
         var items = live.map(function(c){
             return { day_offset: WEEK.indexOf(c.date), category: c.category, subject: c.subject, topic: c.topic,
                 edu_topic_id: c.edu_topic_id, custom_subject: c.custom_subject || c.subject, custom_topic: c.custom_topic || c.topic,
-                resource_id: c.resource_id, resource_title: c.resource_title, resource_type: c.resource_type,
+                resource_id: c.resource_id, yt_library_id: c.yt_library_id || null, resource_title: c.resource_title, resource_type: c.resource_type,
                 action_type: c.action_type, amount: c.amount, time_note: c.time_note, task_note: c.task_note };
         });
         toolPost({ ajax: 'tpl_save', name: name.trim(), items: JSON.stringify(items) }).then(function(j){
@@ -1157,7 +1381,7 @@ foreach (($raw_items ?? []) as $it) {
         var items = live.map(function(c){
             return { date: c.date, action_type: c.action_type, amount: c.amount,
                 edu_topic_id: c.edu_topic_id, custom_subject: c.custom_subject || c.subject, custom_topic: c.custom_topic || c.topic,
-                resource_id: c.resource_id, resource_title: c.resource_title,
+                resource_id: c.resource_id, yt_library_id: c.yt_library_id || null, resource_title: c.resource_title,
                 time_note: c.time_note, task_note: c.task_note };
         });
         if (!confirm(picked.length + ' öğrenciye toplam ' + (items.length * picked.length) + ' görev eklenecek. Bu işlem doğrudan kaydedilir. Devam?')) return;

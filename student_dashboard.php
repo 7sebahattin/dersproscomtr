@@ -624,7 +624,7 @@ include __DIR__ . '/header.php';
                                 $isDone = $task['status'] == 'yapildi';
                                 $icon = $task['action_type'] == 'soru' ? 'fa-pen' : 'fa-book-open';
                                 $title = $task['edu_topic_name'] ?? $task['topic_name'] ?? $task['custom_topic'] ?? ($task['edu_subject_name'] ?? $task['custom_subject'] ?? 'Genel Çalışma');
-                                $desc = $task['action_type'] == 'soru' ? $task['amount'] . " Soru Çözümü" : "Konu Anlatımı / Tekrar";
+                                $desc = $task['action_type'] == 'soru' ? $task['amount'] . " Soru Çözümü" : ($task['action_type'] == 'video' ? "Video İzleme" : "Konu Anlatımı / Tekrar");
                             ?>
                             <?php if(!$isDone): ?>
                             <a href="<?php echo BASE_URL; ?>/student/kocluk.php" class="group flex items-center gap-4 p-4 rounded-2xl border transition-all duration-300 bg-white border-slate-100 hover:border-[#223488]/30 hover:shadow-md cursor-pointer">

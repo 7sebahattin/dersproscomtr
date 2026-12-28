@@ -113,7 +113,7 @@
 
                         $title = $eduSubj ?: (!empty($item['topic_name']) ? $item['subject_name'] : $item['custom_subject']);
                         $subtitle = $eduTopic ?: (!empty($item['topic_name']) ? $item['topic_name'] : $item['custom_topic']);
-                        $metricLabel = ($action === 'soru') ? 'Soru' : 'Dakika';
+                        $metricLabel = ($action === 'soru') ? 'Soru' : ($action === 'video' ? 'Video' : 'Dakika');
                         $resourceTitle = $item['resource_title'] ?? '';
                     ?>
                         <div class="bg-white group relative rounded-2xl border-2 <?php echo $borderClass; ?> p-3 shadow-sm transition duration-300">

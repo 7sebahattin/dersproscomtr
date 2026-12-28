@@ -7,6 +7,7 @@ error_reporting(E_ALL);
 require_once 'db.php';
 require_once 'education_lib.php';
 require_once 'task_extras_lib.php';
+require_once 'youtube_lib.php';
 include 'header.php';
 
 // Yeni müfredat sistemi şeması + schedule_items.edu_topic_id garanti (idempotent)
@@ -34,6 +35,23 @@ try {
         $pdo->exec("ALTER TABLE schedule_items ADD COLUMN task_note VARCHAR(255) NULL DEFAULT NULL");
     }
 } catch (Throwable $e) { /* yeni sistem yoksa eski akış çalışmaya devam eder */ }
+
+// YouTube kütüphanesi (schedule_items.yt_library_id). Kurulamazsa sayfa YouTube'suz çalışır.
+$ytReady = false;
+try { yt_ensure_schema($pdo); $ytReady = true; } catch (Throwable $e) {}
+
+/** İstemciden gelen kütüphane id'si: kayıt varsa (silinmiş olsa da oynar) int, yoksa null. */
+$ytLibId = function ($v) use ($pdo, $ytReady): ?int {
+    static $seen = [];
+    $id = is_scalar($v) ? (int)$v : 0;
+    if (!$ytReady || $id <= 0) return null;
+    if (!isset($seen[$id])) {
+        $q = $pdo->prepare("SELECT 1 FROM yt_library WHERE id = ?");
+        $q->execute([$id]);
+        $seen[$id] = (bool)$q->fetchColumn();
+    }
+    return $seen[$id] ? $id : null;
+};
 
 // Öğrenci notu + gün içi sıralama kolonları (idempotent)
 task_extras_ensure_schema($pdo);
@@ -160,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                          $row['topic_id'], $row['custom_subject'], $row['custom_topic'], $row['time_note']];
             // Müfredat/kaynak bağı ve diğer opsiyonel alanlar da kopyalansın —
             // aksi halde kopya edu_topic_id'siz kalıp analizde "Diğer"e düşüyordu.
-            foreach (['edu_topic_id','resource_title','resource_id','task_note','target_amount','correct_count','wrong_count'] as $c) {
+            foreach (['edu_topic_id','resource_title','resource_id','yt_library_id','task_note','target_amount','correct_count','wrong_count'] as $c) {
                 if (array_key_exists($c, $row)) { $copyCols[] = $c; $copyVals[] = $row[$c]; }
             }
             $copyCols[] = 'item_order'; $copyVals[] = schedule_next_order($pdo, (int)$sid, (string)$toDate);
@@ -177,16 +195,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
     //     tek TRANSACTION içinde uygulanır: hata olursa hiçbiri yazılmaz.
     if ($action === 'plan_apply' || $action === 'plan_apply_multi') {
         $optCols = [];
-        foreach (['edu_topic_id','resource_title','resource_id','task_note','bulk_id'] as $c) {
+        foreach (['edu_topic_id','resource_title','resource_id','yt_library_id','task_note','bulk_id'] as $c) {
             try { $optCols[$c] = $pdo->query("SHOW COLUMNS FROM schedule_items LIKE '$c'")->rowCount() > 0; }
             catch (Throwable $e) { $optCols[$c] = false; }
         }
+        if (!$ytReady) $optCols['yt_library_id'] = false; // doğrulanamıyorsa kolona hiç dokunma
 
         // Ortak doğrulama: tek-görev kaydıyla (save_schedule) birebir aynı kurallar.
-        $normalize = function (array $it) use ($optCols): ?array {
+        $normalize = function (array $it) use ($ytLibId): ?array {
             $date = (string)($it['date'] ?? '');
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) return null;
             $act = in_array(($it['action_type'] ?? ''), ['soru','konu','video'], true) ? $it['action_type'] : 'soru';
+            $ytId = $ytLibId($it['yt_library_id'] ?? null);
+            if ($ytId) $act = 'video'; // YouTube görevi her zaman tek videodur
             $amt = max(1, (int)($it['amount'] ?? 0));
             if ($act === 'video') $amt = 1; // video görevde miktar tek video sabittir
             $eduTid = !empty($it['edu_topic_id']) ? (int)$it['edu_topic_id'] : null;
@@ -200,7 +221,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                 'opt' => [
                     'edu_topic_id'   => $eduTid,
                     'resource_title' => (trim((string)($it['resource_title'] ?? '')) ?: null),
-                    'resource_id'    => (!empty($it['resource_id']) ? (int)$it['resource_id'] : null),
+                    'resource_id'    => (!$ytId && !empty($it['resource_id']) ? (int)$it['resource_id'] : null),
+                    'yt_library_id'  => $ytId,
                     'task_note'      => (mb_substr(trim((string)($it['task_note'] ?? '')), 0, 255) ?: null),
                     'bulk_id'        => null, // yalnız çoklu uygulamada doldurulur (geri alma damgası)
                 ],
@@ -284,6 +306,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
         // Yalnız gün/sıra değişen kartlar: görevin diğer alanlarına dokunulmaz
         $updPos  = $pdo->prepare("UPDATE schedule_items SET date=?, item_order=? WHERE id=? AND student_id=?");
         $curDate = $pdo->prepare("SELECT date FROM schedule_items WHERE id=? AND student_id=?");
+        $curYt   = $optCols['yt_library_id'] ? $pdo->prepare("SELECT yt_library_id FROM schedule_items WHERE id=? AND student_id=?") : null;
 
         $del = $pdo->prepare("DELETE FROM schedule_items WHERE id=? AND student_id=?");
 
@@ -303,6 +326,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                 $id = is_array($it) ? (int)($it['id'] ?? 0) : 0;
                 if ($id <= 0) { $skipped++; continue; }
                 $posOnly = !array_key_exists('action_type', $it); // istemci yalnız konum gönderdi
+                // Eski sürümde açık kalmış sekme yt_library_id göndermez: video bağı sessizce silinmesin
+                if (!$posOnly && $curYt && !array_key_exists('yt_library_id', $it) && $it['action_type'] === 'video' && empty($it['resource_id'])) {
+                    $curYt->execute([$id, $sid]);
+                    $it['yt_library_id'] = $curYt->fetchColumn();
+                }
                 $n    = $posOnly ? null : $normalize($it);
                 $date = $posOnly ? (string)($it['date'] ?? '') : (string)($n['date'] ?? '');
                 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { $skipped++; continue; }
@@ -380,8 +408,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                     'custom_subject' => (string)$subject,
                     'custom_topic'   => (string)$topic,
                     'resource_id'    => !empty($it['resource_id']) ? (int)$it['resource_id'] : null,
+                    'yt_library_id'  => !empty($it['yt_library_id']) ? (int)$it['yt_library_id'] : null,
                     'resource_title' => (string)($it['resource_title'] ?? ''),
-                    'resource_type'  => (string)($it['res_type'] ?? ''),
+                    'resource_type'  => !empty($it['yt_library_id']) ? 'video' : (string)($it['res_type'] ?? ''),
                     'action_type'    => $it['action_type'],
                     'amount'         => $hedef,
                     'time_note'      => trim((string)($it['time_note'] ?? '')),
@@ -437,6 +466,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                 $off = (int)($it['day_offset'] ?? -1);
                 if ($off < 0 || $off > 6) continue;
                 $act = in_array(($it['action_type'] ?? ''), ['soru','konu','video'], true) ? $it['action_type'] : 'soru';
+                $ytId = $ytLibId($it['yt_library_id'] ?? null);
+                if ($ytId) $act = 'video';
                 $eduTid = !empty($it['edu_topic_id']) ? (int)$it['edu_topic_id'] : null;
                 $csub = trim((string)($it['custom_subject'] ?? ($it['subject'] ?? '')));
                 $ctop = trim((string)($it['custom_topic'] ?? ($it['topic'] ?? '')));
@@ -449,9 +480,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                     'edu_topic_id'   => $eduTid,
                     'custom_subject' => $csub,
                     'custom_topic'   => $ctop,
-                    'resource_id'    => !empty($it['resource_id']) ? (int)$it['resource_id'] : null,
+                    'resource_id'    => (!$ytId && !empty($it['resource_id'])) ? (int)$it['resource_id'] : null,
+                    'yt_library_id'  => $ytId,
                     'resource_title' => trim((string)($it['resource_title'] ?? '')),
-                    'resource_type'  => trim((string)($it['resource_type'] ?? '')),
+                    'resource_type'  => $ytId ? 'video' : trim((string)($it['resource_type'] ?? '')),
                     'action_type'    => $act,
                     'amount'         => ($act === 'video') ? 1 : max(1, (int)($it['amount'] ?? 1)),
                     'time_note'      => trim((string)($it['time_note'] ?? '')),
@@ -527,7 +559,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
 
             $cols = ['student_id','date','amount','action_type','status'];
             $vals = [$sid, $date, $amt, $act, 'bekliyor'];
-            foreach (['topic_id','edu_topic_id','custom_subject','custom_topic','resource_id','resource_title'] as $c) {
+            foreach (['topic_id','edu_topic_id','custom_subject','custom_topic','resource_id','resource_title','yt_library_id'] as $c) {
                 if (array_key_exists($c, $row)) { $cols[] = $c; $vals[] = $row[$c]; }
             }
             if (array_key_exists('task_note', $row)) {
@@ -624,15 +656,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !isset($_POST['ajax'])) {
         $resId    = !empty($_POST['resource_id']) ? (int)$_POST['resource_id'] : null; // kaynak bağı (video URL/tip)
         $taskNote = mb_substr(trim($_POST['task_note'] ?? ''), 0, 255) ?: null;        // görev kısa notu
         if (!in_array($act, ['soru','konu','video'], true)) $act = 'soru';
-        if ($act === 'video') $amt = 1; // video görevde miktar tek video sabittir
         $id = $_POST['schedule_id'];
+        $ytId = $ytLibId($_POST['yt_library_id'] ?? null); // YouTube kütüphanesinden seçilen video
+        if ($id && $ytReady && !isset($_POST['yt_library_id']) && $act === 'video' && !$resId) {
+            // Alan hiç gönderilmediyse (eski sürümde açık kalmış sayfa) mevcut video bağı korunur
+            $curYt = $pdo->prepare("SELECT yt_library_id FROM schedule_items WHERE id=? AND student_id=?");
+            $curYt->execute([$id, $sid]);
+            $ytId = $ytLibId($curYt->fetchColumn());
+        }
+        if ($ytId) { $act = 'video'; $resId = null; }
+        if ($act === 'video') $amt = 1; // video görevde miktar tek video sabittir
 
         // Opsiyonel kolonlar (üstteki ensure bloğu oluşturur; burada yalnızca var mı bakılır)
         $optCols = [];
-        foreach (['edu_topic_id','resource_title','resource_id','task_note'] as $c) {
+        foreach (['edu_topic_id','resource_title','resource_id','yt_library_id','task_note'] as $c) {
             $optCols[$c] = $pdo->query("SHOW COLUMNS FROM schedule_items LIKE '$c'")->rowCount() > 0;
         }
-        $optVals = ['edu_topic_id'=>$eduTid, 'resource_title'=>$resTitle, 'resource_id'=>$resId, 'task_note'=>$taskNote];
+        if (!$ytReady) $optCols['yt_library_id'] = false; // doğrulanamıyorsa kolona hiç dokunma
+        $optVals = ['edu_topic_id'=>$eduTid, 'resource_title'=>$resTitle, 'resource_id'=>$resId, 'yt_library_id'=>$ytId, 'task_note'=>$taskNote];
 
         // Sunucu tarafı güvenlik: JS doğrulaması atlanırsa bile isimsiz görev kaydedilmesin
         if (!$eduTid && trim($csub) === '' && trim($ctop) === '') {
@@ -707,10 +748,12 @@ if ($sid) {
     $student_level = $selected_student['school_level'] ?? 'Lise';
 
     // PROGRAM VERİLERİ (Sıralama Düzeltildi)
+    $ytSel  = $ytReady ? ", yl.video_id AS yt_video_id, yl.duration_sec AS yt_duration" : '';
+    $ytJoin = $ytReady ? "LEFT JOIN yt_library yl ON yl.id = si.yt_library_id" : '';
     $sc = $pdo->prepare("
         SELECT si.*, t.name as topic_name, t.subject_id as subject_id, s.name as subject_name, s.category as subject_category,
                et.topic_name AS edu_topic_name, es.lesson_name AS edu_subject_name, ec.name AS edu_category_name,
-               er.type AS resource_type, er.external_url AS resource_url
+               er.type AS resource_type, er.external_url AS resource_url $ytSel
         FROM schedule_items si
         LEFT JOIN coaching_topics t ON si.topic_id = t.id
         LEFT JOIN coaching_subjects s ON t.subject_id = s.id
@@ -718,12 +761,20 @@ if ($sid) {
         LEFT JOIN education_subjects  es ON et.subject_id = es.id
         LEFT JOIN education_categories ec ON es.category_id = ec.id
         LEFT JOIN education_resources er ON si.resource_id = er.id
+        $ytJoin
         WHERE si.student_id = ? AND si.date BETWEEN ? AND ?
         ORDER BY si.date ASC, si.item_order ASC, si.id ASC
     ");
     $sc->execute([$sid, $week_dates[0], $week_dates[6]]); 
     $raw_items = $sc->fetchAll(PDO::FETCH_ASSOC);
-    
+    // YouTube görevi, tüketen kodlara video kaynağı gibi görünür
+    foreach ($raw_items as &$ri) {
+        if (empty($ri['yt_video_id'])) continue;
+        $ri['resource_type'] = 'video';
+        $ri['resource_url']  = 'https://www.youtube.com/watch?v=' . $ri['yt_video_id'];
+    }
+    unset($ri);
+
     foreach($week_dates as $wd) { 
         $schedule_items[$wd] = array_filter($raw_items, function($i) use ($wd) { 
             return $i['date'] == $wd; 

@@ -174,6 +174,19 @@
                                     <div class="text-xs font-bold text-slate-600 truncate">
                                         <?php echo htmlspecialchars($subtitle); ?>
                                     </div>
+                                    <?php if ($isVideoTask):
+                                        $vTitle = trim((string)(($item['yt_title'] ?? '') ?: $resourceTitle));
+                                        $vDur   = (int)(($item['yt_watch_duration'] ?? 0) ?: ($item['yt_duration'] ?? 0));
+                                        $vPct   = $vDur > 0 ? min(100, (int)floor(100 * (int)($item['yt_unique_sec'] ?? 0) / $vDur)) : 0;
+                                    ?>
+                                    <?php if ($vTitle !== ''): ?>
+                                    <div class="text-[11px] font-semibold text-slate-500 leading-snug mt-1 line-clamp-2" title="<?php echo htmlspecialchars($vTitle); ?>"><?php echo htmlspecialchars($vTitle); ?><?php if ($vDur): ?> · <?php echo (int)round($vDur / 60); ?> dk<?php endif; ?></div>
+                                    <?php endif; ?>
+                                    <div data-vt-card="<?php echo (int)$item['id']; ?>" class="<?php echo $vPct > 0 ? '' : 'hidden '; ?>mt-1.5 flex items-center gap-1.5">
+                                        <span class="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden"><span data-vt-fill class="block h-full rounded-full bg-emerald-500" style="width:<?php echo $vPct; ?>%"></span></span>
+                                        <span data-vt-pct class="text-[10px] font-black text-emerald-700">%<?php echo $vPct; ?></span>
+                                    </div>
+                                    <?php endif; ?>
                                     <?php if ($taskNote !== ''): ?>
                                     <div class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded px-1.5 py-0.5 mt-1 truncate" title="<?php echo htmlspecialchars($taskNote); ?>">
                                         📝 <?php echo htmlspecialchars($taskNote); ?>

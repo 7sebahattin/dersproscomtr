@@ -700,6 +700,19 @@ try {
     cron_log("► Zaman motoru bakım hatası: " . $e->getMessage());
 }
 
+// ── YouTube kütüphanesi tazeleme: eskiyen başlık/süre verileri, günde 1 kez ──
+// Damga çağrıdan ÖNCE yazılır: hata olursa her tetiklemede yeniden denenmez.
+try {
+    require_once __DIR__ . '/youtube_lib.php';
+    if (app_setting_get($pdo, 'yt_last_refresh') !== date('Y-m-d')) {
+        app_setting_set($pdo, 'yt_last_refresh', date('Y-m-d'));
+        $ytCnt = yt_refresh_stale($pdo);
+        if ($ytCnt > 0) cron_log("► YouTube: $ytCnt video bilgisi tazelendi");
+    }
+} catch (Throwable $e) {
+    cron_log("► YouTube tazeleme hatası: " . $e->getMessage());
+}
+
 cron_log("\n=== Cron tamamlandı: " . (new DateTime())->format('Y-m-d H:i:s') . " ===\n");
 
 // ── Yardımcı: Log Yaz (2 MB'ı aşınca kendini sıfırlar) ───────────────────────

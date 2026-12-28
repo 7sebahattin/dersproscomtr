@@ -13,6 +13,8 @@
 
         <div class="overflow-y-auto custom-scrollbar flex-grow p-6">
             <form method="POST" id="scheduleFormV3">
+                <!-- Enter'ın varsayılan düğmesi (display:none olursa tarayıcı atlar): yoksa tarayıcı ilk submit olan "Sil"e basar ve görevi siler -->
+                <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" onclick="event.preventDefault(); document.getElementById('saveBtnV3').click();"></button>
                 <input type="hidden" name="save_schedule" value="1">
                 <input type="hidden" name="schedule_id" id="scheduleIdV3">
                 <input type="hidden" name="date" id="modalDateV3">
@@ -30,13 +32,17 @@
                 <input type="hidden" name="resource_title" id="resourceTitleV3">
                 <!-- Kaynak bağı: video URL/tipi render'da bu id üzerinden canlı gelir -->
                 <input type="hidden" name="resource_id" id="resourceIdV3">
+                <!-- YouTube kütüphanesinden seçilen video (yt_library.id) -->
+                <input type="hidden" name="yt_library_id" id="ytLibraryIdV3">
                 <!-- Video görev türü (video kaynak seçilince JS işaretler) -->
                 <input type="radio" name="action_type" value="video" id="videoRadioV3" class="sr-only" tabindex="-1">
 
-                <div class="flex bg-slate-100 p-1 rounded-xl mb-4 border border-slate-200 text-[11px] font-bold">
-                    <button type="button" data-etab="mufredat" class="edu-tab flex-1 py-2.5 rounded-lg bg-[#ec9731] text-white shadow-sm transition">📚 MÜFREDATTAN</button>
-                    <button type="button" data-etab="kaynak"   class="edu-tab flex-1 py-2.5 rounded-lg text-slate-500 hover:text-[#223488] transition">🔗 KAYNAKTAN</button>
-                    <button type="button" data-etab="manuel"   class="edu-tab flex-1 py-2.5 rounded-lg text-slate-500 hover:text-[#223488] transition">✏️ MANUEL</button>
+                <!-- 4 sekme: dar ekranda ikon üstte, ad altta (taşma olmasın) -->
+                <div class="flex bg-slate-100 p-1 rounded-xl mb-4 border border-slate-200 text-[9px] sm:text-[11px] font-bold leading-tight">
+                    <button type="button" data-etab="mufredat" class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap bg-[#ec9731] text-white shadow-sm transition"><span class="block sm:inline text-sm sm:text-[11px]">📚</span> MÜFREDATTAN</button>
+                    <button type="button" data-etab="kaynak"   class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap text-slate-500 hover:text-[#223488] transition"><span class="block sm:inline text-sm sm:text-[11px]">🔗</span> KAYNAKTAN</button>
+                    <button type="button" data-etab="youtube"  class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap text-slate-500 hover:text-[#223488] transition"><span class="block sm:inline text-sm sm:text-[11px]">📺</span> YOUTUBE</button>
+                    <button type="button" data-etab="manuel"   class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap text-slate-500 hover:text-[#223488] transition"><span class="block sm:inline text-sm sm:text-[11px]">✏️</span> MANUEL</button>
                 </div>
 
                 <!-- Seçili konu özeti -->
@@ -78,10 +84,32 @@
                     <p class="text-[10px] text-slate-400 mt-1.5">Kaynak seçince yalnızca o kaynağa bağlı konular listelenir.</p>
                 </div>
 
+                <!-- YOUTUBE: ortak video kütüphanesi (konular açılır listede başlık olarak görünür) -->
+                <div class="edu-pane hidden" data-epane="youtube">
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <select id="eduYtCat" class="w-full bg-slate-50 border border-slate-200 rounded-xl text-sm p-3 font-medium text-slate-700 focus:bg-white focus:border-[#223488] outline-none disabled:opacity-50"><option value="">Alan...</option></select>
+                        <select id="eduYtSubj" disabled class="w-full bg-slate-50 border border-slate-200 rounded-xl text-sm p-3 font-medium text-slate-700 focus:bg-white focus:border-[#223488] outline-none disabled:opacity-50"><option value="">Ders...</option></select>
+                    </div>
+                    <select id="eduYtVideo" disabled class="w-full bg-slate-50 border border-slate-200 rounded-xl text-sm p-3 font-medium text-slate-700 focus:bg-white focus:border-[#223488] outline-none disabled:opacity-50"><option value="">Önce alan ve ders seçin...</option></select>
+                    <p id="eduYtMsg" class="hidden text-[11px] font-semibold rounded-lg px-3 py-2 mt-2 border"></p>
+                    <button type="button" id="eduYtQuickBtn" class="mt-2 text-xs font-bold text-red-600 hover:text-red-700 py-1.5">＋ Hızlı link ekle</button>
+                    <div id="eduYtQuick" class="hidden mt-1 space-y-2 bg-red-50/50 border border-red-100 rounded-xl p-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <select data-yq="cat" class="w-full bg-white border border-slate-200 rounded-lg text-sm p-2.5 font-medium text-slate-700 focus:border-[#223488] outline-none disabled:opacity-50"></select>
+                            <select data-yq="subj" class="w-full bg-white border border-slate-200 rounded-lg text-sm p-2.5 font-medium text-slate-700 focus:border-[#223488] outline-none disabled:opacity-50"></select>
+                        </div>
+                        <select data-yq="topic" class="w-full bg-white border border-slate-200 rounded-lg text-sm p-2.5 font-medium text-slate-700 focus:border-[#223488] outline-none disabled:opacity-50"></select>
+                        <input data-yq="url" type="url" inputmode="url" autocomplete="off" placeholder="YouTube video linki" class="w-full bg-white border border-slate-200 rounded-lg text-sm p-2.5 font-medium text-slate-700 focus:border-[#223488] outline-none disabled:opacity-50">
+                        <button type="button" data-yq="add" class="w-full py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-black transition disabled:opacity-50">Kütüphaneye ekle ve seç</button>
+                        <p data-yq="msg" class="hidden text-[11px] font-semibold text-red-600"></p>
+                        <p class="text-[10px] text-slate-500">Video ortak kütüphaneye eklenir, tüm koçlar görebilir. Notun yalnızca bu göreve yazılır.</p>
+                    </div>
+                </div>
+
                 <!-- MANUEL -->
                 <div class="edu-pane hidden space-y-3" data-epane="manuel">
                     <div id="eduManualLockHint" class="hidden bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold rounded-lg px-3 py-2">
-                        🔒 Bu görev müfredat/kaynağa bağlı. Ders/konu adını değiştirmek için üstteki <b>✕</b> ile bağlantıyı kaldırın ya da Müfredattan/Kaynaktan sekmesini kullanın.
+                        🔒 Bu görev müfredat, kaynak ya da videoya bağlı. Ders/konu adını değiştirmek için üstteki <b>✕</b> ile bağlantıyı kaldırın ya da diğer sekmeleri kullanın.
                     </div>
                     <div id="eduManualError" class="hidden bg-red-50 border border-red-200 text-red-700 text-[11px] font-semibold rounded-lg px-3 py-2">
                         ⚠️ Ders adı veya konu boş olamaz. Lütfen doldurun ya da Müfredattan/Kaynaktan seçin.
@@ -331,6 +359,7 @@ if (!empty($sid)) {
     var ctEl      = document.getElementById('customTopicV3');
     var resTitleEl = document.getElementById('resourceTitleV3');
     var resIdEl    = document.getElementById('resourceIdV3');
+    var ytIdEl     = document.getElementById('ytLibraryIdV3');
     var chosenBox = document.getElementById('eduChosen');
     var chosenTxt = document.getElementById('eduChosenText');
     var catSel    = document.getElementById('eduCatSel');
@@ -364,13 +393,14 @@ if (!empty($sid)) {
             var tab = btn.dataset.etab;
             document.querySelectorAll('.edu-tab').forEach(function (b) {
                 var on = b.dataset.etab === tab;
-                b.className = 'edu-tab flex-1 py-2.5 rounded-lg transition ' + (on ? 'bg-[#ec9731] text-white shadow-sm' : 'text-slate-500 hover:text-[#223488]');
+                b.className = 'edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap transition ' + (on ? 'bg-[#ec9731] text-white shadow-sm' : 'text-slate-500 hover:text-[#223488]');
             });
             document.querySelectorAll('.edu-pane').forEach(function (p) {
                 p.classList.toggle('hidden', p.dataset.epane !== tab);
             });
             if (tab === 'mufredat') loadCats();
             if (tab === 'kaynak')   loadResources();
+            if (tab === 'youtube')  loadYtTree();
         });
     });
 
@@ -403,15 +433,18 @@ if (!empty($sid)) {
     }
 
     // ── Seçilen konuyu ayarla ──
-    function setChosen(eduId, subject, topic, resourceTitle, resourceId, resourceType) {
+    // ytId verilmezse YouTube bağı temizlenir: başka kaynaktan seçim videoyu düşürür.
+    function setChosen(eduId, subject, topic, resourceTitle, resourceId, resourceType, ytId) {
         eduIdEl.value = eduId || '';
         if (csEl) csEl.value = subject || '';
         if (ctEl) ctEl.value = topic || '';
         if (resTitleEl) resTitleEl.value = resourceTitle || '';
         if (resIdEl) resIdEl.value = resourceId || '';
-        videoMode(resourceType === 'video' && !!resourceId);
+        if (ytIdEl) ytIdEl.value = ytId || '';
+        if (!ytId && ytVid) ytVid.value = '';
+        videoMode(!!ytId || (resourceType === 'video' && !!resourceId));
         if (eduId || topic) {
-            chosenTxt.textContent = (subject ? subject + ' › ' : '') + (topic || '');
+            chosenTxt.textContent = (subject ? subject + ' › ' : '') + (topic || '') + (ytId && resourceTitle ? ' · 📺 ' + resourceTitle : '');
             chosenBox.classList.remove('hidden');
         } else {
             chosenBox.classList.add('hidden');
@@ -548,6 +581,169 @@ if (!empty($sid)) {
         setChosen(o.value, o.getAttribute('data-subject'), o.getAttribute('data-topic'), resTitle, resSel.value, resType);
     });
 
+    // ── YOUTUBE yardımcıları (Planlama Stüdyosu da kullanır: koc/planlayici.php) ──
+    var YT_API = '/ajax/youtube_api.php';
+    window.ytGet = function (params) {
+        return fetch(YT_API + '?' + new URLSearchParams(params), {credentials:'same-origin'}).then(function(r){ return r.json(); });
+    };
+    // Saniye → "1:07:52" / "12:05"
+    window.ytDur = function (sec) {
+        sec = parseInt(sec, 10) || 0;
+        if (!sec) return '';
+        var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, p = function(n){ return (n < 10 ? '0' : '') + n; };
+        return (h ? h + ':' + p(m) : m) + ':' + p(s);
+    };
+    // library_tree → Alan/Ders seçenekleri
+    window.ytOptions = function (rows, label, nameKey) {
+        return '<option value="">' + label + '</option>' + rows.map(function(r){
+            return '<option value="' + r.id + '">' + esc(r[nameKey || 'name']) + (r.count ? ' (' + r.count + ')' : '') + '</option>';
+        }).join('');
+    };
+    // Tam müfredat ağacı (hızlı link formunun Alan > Ders > Konu seçimi)
+    var ytFullTree = null;
+    function ytLoadFullTree() {
+        if (!ytFullTree) ytFullTree = fetch(API + '?action=tree', {credentials:'same-origin'}).then(function(r){ return r.json(); })
+            .then(function(j){ return j.ok ? (j.data || []) : []; }).catch(function(){ ytFullTree = null; return []; });
+        return ytFullTree;
+    }
+    // Hızlı link formu: box içindeki [data-yq] alanlarını bağlar. onAdd(item, created) eklenen kaydı alır.
+    window.ytQuickForm = function (box, onAdd) {
+        var q = function(k){ return box.querySelector('[data-yq="' + k + '"]'); };
+        var cat = q('cat'), subj = q('subj'), topic = q('topic'), url = q('url'), btn = q('add'), msg = q('msg'), tree = [];
+        var find = function(list, id){ return (list || []).find(function(x){ return String(x.id) === String(id); }) || {}; };
+        function say(t){ msg.textContent = t || ''; msg.classList.toggle('hidden', !t); }
+        function fillTopics(){
+            var t = find(find(tree, cat.value).subjects, subj.value).topics || [];
+            topic.innerHTML = window.ytOptions(t, 'Konu...', 'topic_name'); topic.disabled = !t.length;
+        }
+        function fillSubjs(){
+            var s = find(tree, cat.value).subjects || [];
+            subj.innerHTML = window.ytOptions(s, 'Ders...', 'lesson_name'); subj.disabled = !s.length;
+            fillTopics();
+        }
+        cat.addEventListener('change', fillSubjs);
+        subj.addEventListener('change', fillTopics);
+        function add(){
+            if (btn.disabled) return;
+            if (!topic.value) { say('Önce alan, ders ve konu seç.'); return; }
+            if (!url.value.trim()) { say('Video linkini yapıştır.'); url.focus(); return; }
+            var old = btn.textContent;
+            btn.disabled = true; btn.textContent = '⏳ Ekleniyor...'; say('');
+            fetch(YT_API, {method:'POST', credentials:'same-origin',
+                body: new URLSearchParams({ action:'quick_add', url:url.value.trim(), topic_id:topic.value })
+            }).then(function(r){ return r.json(); }).then(function(j){
+                if (!j.ok || !j.item) { say(j.error || 'Video eklenemedi.'); return; }
+                url.value = '';
+                onAdd(j.item, !!j.created);
+            }).catch(function(){ say('Bağlantı hatası, yeniden dene.'); }).then(function(){ btn.disabled = false; btn.textContent = old; });
+        }
+        btn.addEventListener('click', add);
+        // Enter dıştaki görev formunu göndermesin
+        url.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); add(); } });
+        return {
+            // Formu açarken listede seçili alan/ders hazır gelsin
+            open: function(catId, subjId){
+                say('');
+                ytLoadFullTree().then(function(t){
+                    if (!tree.length) { tree = t; cat.innerHTML = window.ytOptions(tree, 'Alan...'); fillSubjs(); }
+                    if (catId && !topic.value) {
+                        cat.value = String(catId); fillSubjs();
+                        if (subjId) { subj.value = String(subjId); fillTopics(); }
+                    }
+                    if (!tree.length) say('Müfredat yüklenemedi.');
+                });
+            },
+            pending: function(){ return url.value.trim() !== ''; },
+            reset: function(){ url.value = ''; topic.value = ''; say(''); }
+        };
+    };
+
+    // ── YOUTUBE sekmesi ──
+    var ytCat = document.getElementById('eduYtCat'), ytSubj = document.getElementById('eduYtSubj'), ytVid = document.getElementById('eduYtVideo');
+    var ytMsgEl = document.getElementById('eduYtMsg'), ytQuickBox = document.getElementById('eduYtQuick'), ytQuickBtn = document.getElementById('eduYtQuickBtn');
+    var ytTreeData = [], ytVideos = {}, ytSeq = 0;
+    function ytSay(t, bad){
+        ytMsgEl.textContent = t || '';
+        ytMsgEl.className = (t ? '' : 'hidden ') + 'text-[11px] font-semibold rounded-lg px-3 py-2 mt-2 border ' +
+            (bad ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700');
+    }
+    function ytFillSubj(){
+        var c = ytTreeData.find(function(x){ return String(x.id) === ytCat.value; });
+        ytSubj.innerHTML = window.ytOptions(c ? c.subjects : [], 'Ders...');
+        ytSubj.disabled = !c;
+    }
+    function ytResetVideos(msg){
+        ytSeq++;
+        ytVid.innerHTML = '<option value="">' + esc(msg) + '</option>'; ytVid.disabled = true;
+    }
+    function loadYtTree(){
+        return window.ytGet({ action:'library_tree' }).then(function(j){
+            if (!j.ok) { ytSay(j.error || 'Kütüphane yüklenemedi.', true); return; }
+            var c = ytCat.value, s = ytSubj.value;
+            ytTreeData = j.data;
+            ytCat.innerHTML = window.ytOptions(ytTreeData, ytTreeData.length ? 'Alan...' : 'Kütüphane boş');
+            ytCat.value = c; if (ytCat.selectedIndex < 0) ytCat.value = '';
+            ytFillSubj(); ytSubj.value = s; if (ytSubj.selectedIndex < 0) ytSubj.value = '';
+        }).catch(function(){ ytSay('Kütüphane yüklenemedi, bağlantını kontrol et.', true); });
+    }
+    function loadYtVideos(subjId){
+        ytResetVideos('Yükleniyor...');
+        var seq = ytSeq;
+        return window.ytGet({ action:'library', subject_id:subjId }).then(function(j){
+            if (seq !== ytSeq) return;
+            if (!j.ok || !j.data.length) { ytResetVideos('Bu derste video yok'); return; }
+            var html = '<option value="">Video seçiniz...</option>', last = null;
+            ytVideos = {};
+            j.data.forEach(function(v){
+                ytVideos[v.id] = v;
+                if (v.topic_id !== last) { html += (last === null ? '' : '</optgroup>') + '<optgroup label="' + esc(v.topic_name) + '">'; last = v.topic_id; }
+                var dur = window.ytDur(v.duration_sec);
+                html += '<option value="' + v.id + '">' + (v.is_playable ? '' : '⚠ ') + esc(v.title) + (dur ? ' (' + dur + ')' : '') + '</option>';
+            });
+            ytVid.innerHTML = html + '</optgroup>'; ytVid.disabled = false;
+        }).catch(function(){ if (seq === ytSeq) ytResetVideos('Yüklenemedi'); });
+    }
+    function ytPick(v){
+        setChosen(v.topic_id, v.lesson_name, v.topic_name, v.title, '', 'video', v.id);
+        ytSay(v.is_playable ? '' : '⚠ Bu video site içinde oynatılamıyor; öğrenci YouTube\'da açmak zorunda kalır ve izlediği süre görünmez.', true);
+    }
+    // Videoyu listelerde seçili göster. Kütüphaneden kaldırılmışsa görevdeki kopyası seçenek olarak eklenir.
+    function ytSelect(id, catId, subjId, title){
+        var seq = prefillSeq;
+        return loadYtTree().then(function(){
+            if (seq !== prefillSeq) return;
+            ytCat.value = String(catId); if (ytCat.selectedIndex < 0) ytCat.value = '';
+            ytFillSubj();
+            ytSubj.value = String(subjId); if (ytSubj.selectedIndex < 0) ytSubj.value = '';
+            return loadYtVideos(subjId);
+        }).then(function(){
+            if (seq !== prefillSeq || ytIdEl.value !== String(id)) return;
+            ytVid.value = String(id);
+            if (ytVid.value !== String(id)) {
+                ytVid.insertAdjacentHTML('afterbegin', '<option value="' + id + '">' + esc(title || 'Seçili video') + '</option>');
+                ytVid.value = String(id);
+            }
+        });
+    }
+    ytCat.addEventListener('change', function(){ ytFillSubj(); ytResetVideos('Önce ders seçin...'); });
+    ytSubj.addEventListener('change', function(){ if (ytSubj.value) loadYtVideos(ytSubj.value); else ytResetVideos('Önce ders seçin...'); });
+    ytVid.addEventListener('change', function(){
+        if (ytVideos[ytVid.value]) ytPick(ytVideos[ytVid.value]);
+        else if (!ytVid.value) { setChosen('', '', ''); ytSay(''); }
+    });
+    function ytQuickToggle(open){
+        ytQuickBox.classList.toggle('hidden', !open);
+        ytQuickBtn.textContent = open ? '✕ Hızlı eklemeyi kapat' : '＋ Hızlı link ekle';
+        if (open) ytQuick.open(ytCat.value, ytSubj.value);
+    }
+    var ytQuick = window.ytQuickForm(ytQuickBox, function(v, created){
+        ytPick(v);
+        ytQuickToggle(false);
+        if (v.is_playable) ytSay(created ? '✓ Kütüphaneye eklendi ve bu görev için seçildi.' : '✓ Bu video kütüphanede zaten vardı, seçildi.');
+        ytSelect(v.id, v.category_id, v.subject_id, v.title);
+    });
+    ytQuickBtn.addEventListener('click', function(){ ytQuickToggle(ytQuickBox.classList.contains('hidden')); });
+
     // ── MANUEL (serbest metin → edu_topic_id boş) ──
     // Türkçe büyük/küçük harf eşleşme sorununu önlemek için (İ/I, ı/I vb.)
     // yazılan her şey Türkçe kurallarına göre büyük harfe çevrilir.
@@ -616,6 +812,18 @@ if (!empty($sid)) {
     manSubj.addEventListener('input', function(){ if (manAc && !manAc.classList.contains('hidden')) manAcRender(); });
     manTopic.addEventListener('blur', function(){ setTimeout(manAcHide, 150); });
 
+    // YouTube sekmesinde seçim bitmeden Kaydet'e basıldıysa (link yazılmış ama eklenmemiş olabilir)
+    // tarayıcının "Miktar" uyarısından önce sekmede uyar
+    var saveBtn = document.getElementById('saveBtnV3');
+    if (saveBtn) saveBtn.addEventListener('click', function (e) {
+        if (ytVid.closest('.edu-pane').classList.contains('hidden')) return;
+        var pending = !ytQuickBox.classList.contains('hidden') && ytQuick.pending();
+        if (!pending && (ytIdEl.value || eduIdEl.value)) return;
+        e.preventDefault();
+        ytSay(pending ? 'Linki yapıştırdın ama eklemedin: önce "Kütüphaneye ekle ve seç"e bas.' : 'Önce bir video seç ya da hızlı link ekle.', true);
+        ytMsgEl.scrollIntoView({ block:'center', behavior:'smooth' });
+    });
+
     // ── İsimsiz görev kaydını engelle ──
     // Ne müfredat/kaynak bağlantısı ne de manuel ders/konu adı varsa kaydetme.
     var scheduleFormEl = document.getElementById('scheduleFormV3');
@@ -651,6 +859,8 @@ if (!empty($sid)) {
         resetTopicSel('Önce kategori ve ders seçin...');
         if (resSel) resSel.value = '';
         if (resTopicSel) { resTopicSel.innerHTML = '<option value="" disabled selected>Önce kaynak seçin...</option>'; resTopicSel.disabled = true; }
+        ytCat.value = ''; ytFillSubj(); ytResetVideos('Önce alan ve ders seçin...');
+        ytSay(''); ytQuick.reset(); ytQuickToggle(false);
         if (manSubj) manSubj.value = '';
         if (manTopic) manTopic.value = '';
         var tnEl = document.getElementById('taskNoteV3');
@@ -661,6 +871,7 @@ if (!empty($sid)) {
         if (first) first.click();
     };
     // Düzenlemede: görevi KÖKENİNE GÖRE doğru sekmede, seçimleri dolu aç.
+    //   YouTube videosu -> YouTube sekmesi (alan + ders + video seçili)
     //   kaynak bağlı  -> Kaynaktan sekmesi (kaynak + konu seçili)
     //   müfredat bağlı -> Müfredattan sekmesi (kategori/ders/konu seçili)
     //   manuel        -> Manuel sekmesi (alanlar serbestçe düzenlenebilir)
@@ -678,7 +889,7 @@ if (!empty($sid)) {
             subj = item.custom_subject || item.subject_name || '';
             top  = item.custom_topic  || item.topic_name   || '';
         }
-        setChosen(eduId, subj, top, item.resource_title || '', item.resource_id || '', item.resource_type || '');
+        setChosen(eduId, subj, top, item.resource_title || '', item.resource_id || '', item.resource_type || '', item.yt_library_id || '');
         if (manSubj)  manSubj.value  = subj;
         if (manTopic) manTopic.value = top;
         var tnEl = document.getElementById('taskNoteV3');
@@ -687,7 +898,17 @@ if (!empty($sid)) {
         if (item.action_type === 'video') videoMode(true);
         setManualLock(!!eduId); // bağlıyken Manuel sekmesine geçilirse alanlar kilitli görünür
 
-        if (item.resource_id) {
+        if (item.yt_library_id) {
+            // YOUTUBE: videonun alan/dersi konusundan bulunur
+            var ytab = document.querySelector('.edu-tab[data-etab="youtube"]');
+            if (ytab) ytab.click();
+            fetch(API + '?action=topic_info&topic_id=' + encodeURIComponent(eduId), {credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function (j) {
+                    if (seq !== prefillSeq || !j.ok || !j.data) return;
+                    return ytSelect(item.yt_library_id, j.data.category_id, j.data.subject_id, item.resource_title);
+                }).catch(function(){});
+        } else if (item.resource_id) {
             // KAYNAKTAN: sekmeyi aç, kaynağı ve konusunu önceden seç
             var ktab = document.querySelector('.edu-tab[data-etab="kaynak"]');
             if (ktab) ktab.click();
