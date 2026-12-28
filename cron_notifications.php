@@ -627,7 +627,7 @@ if ((int)$now->format('N') === 7) {
         $body  = strtr((string)resolve_notif($pdo, $tid, 0, 'P_WEEKLY', 'body',  $notif_defaults), $repl);
 
         cron_log("► Veli: {$pr['parent_name']} ← {$pr['student_name']} ($done/$total, %$pct)");
-        send_push($webPush, $pdo, $parent, 'P_WEEKLY_' . $stuId, $weekMon, $title, $body, BASE_URL . '/veli/veli_paneli.php');
+        send_push($webPush, $pdo, $parent, 'P_WEEKLY_' . $stuId, $weekMon, $title, $body, BASE_URL . '/index.php');
     }
 }
 
