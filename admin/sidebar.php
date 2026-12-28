@@ -56,7 +56,7 @@
         </a>
 
         <a href="../koc/youtube.php" class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group hover:bg-white/5 hover:text-white">
-            <span class="mr-3 text-xl">📺</span>
+            <img src="../assets/images/youtube.svg" alt="" class="mr-3 w-6 h-6">
             <span class="font-bold text-sm tracking-wide">YouTube Kütüphanesi</span>
         </a>
 

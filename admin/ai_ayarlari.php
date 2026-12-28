@@ -238,7 +238,7 @@ $btn = function (string $action, string $label, int $id = 0, string $class = 'of
 
   <?php if ($flash): ?><div class="<?php echo $flash[0] ? 'ok' : 'warn'; ?>" role="status"><?php echo ($flash[0] ? '✅ ' : '❌ ') . h($flash[1]); ?></div><?php endif; ?>
 
-  <h2>📺 YouTube API anahtarı</h2>
+  <h2><img src="../assets/images/youtube.svg" alt="" width="24" height="24" style="vertical-align:-6px"> YouTube API anahtarı</h2>
   <div class="box">
     <div class="head">
       <b><?php echo $ytEnc ? 'Kayıtlı anahtar: ' . h(ai_secret_mask($ytEnc)) : 'Anahtar tanımlı değil'; ?></b>

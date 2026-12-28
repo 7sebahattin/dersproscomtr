@@ -212,7 +212,7 @@ $week_dates_js = $week_dates;
                     if (cat === 'TYT') { badgeBg = '#e0e7ff'; badgeFg = '#4338ca'; }
                     else if (cat === 'AYT') { badgeBg = '#f3e8ff'; badgeFg = '#7e22ce'; }
                     else if (cat === 'LGS') { badgeBg = '#ffedd5'; badgeFg = '#c2410c'; }
-                    if (item.resource) { badgeBg = '#fee2e2'; badgeFg = '#b91c1c'; badgeTxt = item.yt ? '📺 YOUTUBE' : '📕 ' + item.resource.substring(0, 14); }
+                    if (item.resource) { badgeBg = '#fee2e2'; badgeFg = '#b91c1c'; badgeTxt = item.yt ? '▶ YOUTUBE' : '📕 ' + item.resource.substring(0, 14); }
                     // YouTube görevinde video başlığı konunun altında okunur biçimde
                     const ytHtml = (item.yt && item.resource) ? `<div style="font-size:7.5px; font-weight:700; color:#b91c1c; line-height:1.25; margin-top:1px;">${_pdfEsc(item.resource)}</div>` : '';
 

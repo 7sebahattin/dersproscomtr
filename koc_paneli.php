@@ -748,8 +748,9 @@ if ($sid) {
     $student_level = $selected_student['school_level'] ?? 'Lise';
 
     // PROGRAM VERİLERİ (Sıralama Düzeltildi)
-    $ytSel  = $ytReady ? ", yl.video_id AS yt_video_id, yl.duration_sec AS yt_duration" : '';
-    $ytJoin = $ytReady ? "LEFT JOIN yt_library yl ON yl.id = si.yt_library_id" : '';
+    $ytSel  = $ytReady ? ", yl.video_id AS yt_video_id, yl.duration_sec AS yt_duration,
+        yw.video_id AS yw_video_id, yw.unique_sec AS yw_unique, yw.duration_sec AS yw_duration, yw.yt_opened_at AS yw_opened" : '';
+    $ytJoin = $ytReady ? "LEFT JOIN yt_library yl ON yl.id = si.yt_library_id LEFT JOIN yt_watch yw ON yw.schedule_item_id = si.id" : '';
     $sc = $pdo->prepare("
         SELECT si.*, t.name as topic_name, t.subject_id as subject_id, s.name as subject_name, s.category as subject_category,
                et.topic_name AS edu_topic_name, es.lesson_name AS edu_subject_name, ec.name AS edu_category_name,
@@ -769,9 +770,17 @@ if ($sid) {
     $raw_items = $sc->fetchAll(PDO::FETCH_ASSOC);
     // YouTube görevi, tüketen kodlara video kaynağı gibi görünür
     foreach ($raw_items as &$ri) {
-        if (empty($ri['yt_video_id'])) continue;
-        $ri['resource_type'] = 'video';
-        $ri['resource_url']  = 'https://www.youtube.com/watch?v=' . $ri['yt_video_id'];
+        if (!empty($ri['yt_video_id'])) {
+            $ri['resource_type'] = 'video';
+            $ri['resource_url']  = 'https://www.youtube.com/watch?v=' . $ri['yt_video_id'];
+        }
+        // Kartta görünen izlenme etiketi. Görevin videosu değiştiyse eski videonun izlenmesi sayılmaz.
+        $vid = $ytReady && $ri['action_type'] === 'video' ? yt_video_id((string)($ri['resource_url'] ?? '')) : null;
+        if ($vid) {
+            $own = ($ri['yw_video_id'] ?? '') === $vid;
+            [$ri['yt_badge'], $ri['yt_tone'], $ri['yt_pct']] = yt_watch_badge((string)$ri['status'], $own ? (int)$ri['yw_unique'] : 0,
+                (int)(($own ? $ri['yw_duration'] : 0) ?: $ri['yt_duration']), $own && $ri['yw_opened']);
+        }
     }
     unset($ri);
 
