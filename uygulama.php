@@ -159,6 +159,7 @@ $icAdd   = dp_icon('add');   $icPc   = dp_icon('pc');
                     <ul class="mt-2 space-y-1.5 list-disc pl-5">
                         <li><strong>Öğrenci:</strong> Bildirimler sayfasında “Anlık Bildirimler” anahtarını aç. Zaten açık görünüyorsa kapatıp yeniden aç.</li>
                         <li><strong>Koç:</strong> Bildirim Ayarları sayfasında “Bu cihazda bildirimlere izin ver” düğmesine dokun.</li>
+                        <li><strong>Veli:</strong> Veli panelinin üstündeki “Bu cihazda bildirimlere izin ver” düğmesine dokun.</li>
                     </ul>
                     <p>Ardından iPhone'un sorduğu soruya <span class="dp-key">İzin Ver</span> de.</p>
                 </div></li>
