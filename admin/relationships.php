@@ -105,14 +105,14 @@ $parent_rels = $pdo->query("
                     <select name="teacher_id" class="w-full border border-slate-200 p-3 rounded-xl bg-slate-50 text-sm focus:bg-white outline-none" required>
                         <option value="">Öğretmen Seç</option>
                         <?php foreach($teachers as $t): ?>
-                            <option value="<?php echo $t['id']; ?>"><?php echo $t['first_name'].' '.$t['last_name']; ?></option>
+                            <option value="<?php echo (int)$t['id']; ?>"><?php echo htmlspecialchars($t['first_name'].' '.$t['last_name']); ?></option>
                         <?php endforeach; ?>
                     </select>
 
                     <select name="student_id" class="w-full border border-slate-200 p-3 rounded-xl bg-slate-50 text-sm focus:bg-white outline-none" required>
                         <option value="">Öğrenci Seç</option>
                         <?php foreach($students as $s): ?>
-                            <option value="<?php echo $s['id']; ?>"><?php echo $s['first_name'].' '.$s['last_name']; ?></option>
+                            <option value="<?php echo (int)$s['id']; ?>"><?php echo htmlspecialchars($s['first_name'].' '.$s['last_name']); ?></option>
                         <?php endforeach; ?>
                     </select>
 
@@ -132,8 +132,8 @@ $parent_rels = $pdo->query("
                     <tbody class="divide-y divide-slate-100">
                         <?php foreach($coaching_rels as $r): ?>
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="p-4 font-bold text-indigo-700"><?php echo $r['t_name'].' '.$r['t_last']; ?></td>
-                            <td class="p-4 font-medium text-slate-700"><?php echo $r['s_name'].' '.$r['s_last']; ?></td>
+                            <td class="p-4 font-bold text-indigo-700"><?php echo htmlspecialchars($r['t_name'].' '.$r['t_last']); ?></td>
+                            <td class="p-4 font-medium text-slate-700"><?php echo htmlspecialchars($r['s_name'].' '.$r['s_last']); ?></td>
                             <td class="p-4 text-right">
                                 <form method="POST" onsubmit="return confirm('Silinsin mi?')">
                                     <input type="hidden" name="delete_relation" value="1">
@@ -158,14 +158,14 @@ $parent_rels = $pdo->query("
                     <select name="parent_id" class="w-full border border-slate-200 p-3 rounded-xl bg-slate-50 text-sm focus:bg-white outline-none" required>
                         <option value="">Veli Seç</option>
                         <?php foreach($parents as $p): ?>
-                            <option value="<?php echo $p['id']; ?>"><?php echo $p['first_name'].' '.$p['last_name']; ?></option>
+                            <option value="<?php echo (int)$p['id']; ?>"><?php echo htmlspecialchars($p['first_name'].' '.$p['last_name']); ?></option>
                         <?php endforeach; ?>
                     </select>
 
                     <select name="student_id" class="w-full border border-slate-200 p-3 rounded-xl bg-slate-50 text-sm focus:bg-white outline-none" required>
                         <option value="">Öğrenci Seç</option>
                         <?php foreach($students as $s): ?>
-                            <option value="<?php echo $s['id']; ?>"><?php echo $s['first_name'].' '.$s['last_name']; ?></option>
+                            <option value="<?php echo (int)$s['id']; ?>"><?php echo htmlspecialchars($s['first_name'].' '.$s['last_name']); ?></option>
                         <?php endforeach; ?>
                     </select>
 
@@ -185,8 +185,8 @@ $parent_rels = $pdo->query("
                     <tbody class="divide-y divide-slate-100">
                         <?php foreach($parent_rels as $r): ?>
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="p-4 font-bold text-orange-700"><?php echo $r['p_name'].' '.$r['p_last']; ?></td>
-                            <td class="p-4 font-medium text-slate-700"><?php echo $r['s_name'].' '.$r['s_last']; ?></td>
+                            <td class="p-4 font-bold text-orange-700"><?php echo htmlspecialchars($r['p_name'].' '.$r['p_last']); ?></td>
+                            <td class="p-4 font-medium text-slate-700"><?php echo htmlspecialchars($r['s_name'].' '.$r['s_last']); ?></td>
                             <td class="p-4 text-right">
                                 <form method="POST" onsubmit="return confirm('Silinsin mi?')">
                                     <input type="hidden" name="delete_relation" value="1">

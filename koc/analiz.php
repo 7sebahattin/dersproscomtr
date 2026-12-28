@@ -690,7 +690,7 @@ $insights = array_slice($insights, 0, 7);
                         ?>
                         <div class="group">
                             <div class="flex justify-between items-end mb-1">
-                                <span class="font-bold text-xs text-slate-700 uppercase tracking-tight group-hover:text-[#223488] transition-colors"><?php echo $sub['subject_name']; ?></span>
+                                <span class="font-bold text-xs text-slate-700 uppercase tracking-tight group-hover:text-[#223488] transition-colors"><?php echo htmlspecialchars($sub['subject_name'] ?? ''); ?></span>
                                 <div class="text-right">
                                     <span class="font-black text-sm text-[#223488]"><?php echo number_format($sub['total_amount']); ?></span>
                                     <span class="text-[10px] text-slate-400 font-medium ml-1">(%<?php echo round($percent, 1); ?>)</span>
