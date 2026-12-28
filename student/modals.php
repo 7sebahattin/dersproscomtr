@@ -303,6 +303,18 @@
                         <button type="button" data-st="yapilmadi" onclick="setStatusChip('yapilmadi',true)">❌ Yapılmadı</button>
                     </div>
                 </div>
+
+                <!-- Öğretmene not: isteğe bağlı, öğretmenin görev kartında uyarı olarak görünür -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="statusStudentNote" class="text-xs font-black text-slate-600">💬 Öğretmenine Not <span class="font-semibold text-slate-400">(isteğe bağlı)</span></label>
+                        <span class="text-[10px] font-bold text-slate-400"><span id="statusNoteCount">0</span>/<?php echo STUDENT_NOTE_MAX; ?></span>
+                    </div>
+                    <textarea name="student_note" id="statusStudentNote" rows="3" maxlength="<?php echo STUDENT_NOTE_MAX; ?>"
+                              placeholder="Örn: 50 soru yazmıştınız, 40 yaptım ama konunun şu bölümünü çalıştım."
+                              class="w-full bg-slate-50 border-2 border-slate-200 focus:border-[#223488] focus:bg-white rounded-2xl p-3 text-base font-medium text-slate-800 outline-none transition"
+                              oninput="updateStatusNoteCount()"></textarea>
+                </div>
             </div>
 
             <!-- Sabit alt eylem çubuğu (uygulama hissi) -->
@@ -369,6 +381,10 @@ function syncStatusModalUI(){
     document.getElementById('progressNow').innerText = a;
     document.getElementById('statusProgressBar').style.width = pct + '%';
     document.getElementById('statusProgressPct').innerText = '%' + pct;
+}
+
+function updateStatusNoteCount(){
+    document.getElementById('statusNoteCount').innerText = document.getElementById('statusStudentNote').value.length;
 }
 
 function closeStatusModal(){

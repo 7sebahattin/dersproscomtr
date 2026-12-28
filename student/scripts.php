@@ -481,6 +481,9 @@
         if (dyHint) dyHint.style.display = (item.action_type === 'konu') ? 'none' : '';
 
         document.getElementById('statusSelect').value = item.status || 'bekliyor';
+        // Öğretmene not: her açılışta sıfırlanır (önceki görevin notu kalmasın)
+        document.getElementById('statusStudentNote').value = item.student_note || '';
+        updateStatusNoteCount();
         // Yeni mobil arayüz: çipleri ve ilerleme çubuğunu doldurulan değerlerle senkronla
         if (typeof syncStatusModalUI === 'function') syncStatusModalUI();
         document.getElementById('statusModal').classList.remove('hidden');

@@ -50,6 +50,10 @@ try {
     }
 } catch (Throwable $e) { /* şema hazır değilse sayfa eski alanlarla çalışmaya devam eder */ }
 
+// Öğrenci notu + gün içi sıralama kolonları garanti (idempotent)
+require_once __DIR__ . '/../task_extras_lib.php';
+task_extras_ensure_schema($pdo);
+
 // Kullanıcı bilgisini al
 $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
 $stmt->execute([$sid]);
@@ -184,6 +188,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $upd->execute([$status, $amount, $finalTarget, $correct_count, $wrong_count, $sched_id, $sid]);
 
             $message = "Durum ve miktar güncellendi.";
+
+            // 3. Öğretmene not: yalnızca alan gönderildiyse (video formlarında yok).
+            //    Not değişmediyse okundu bilgisi korunur, öğretmen yeniden uyarılmaz.
+            if (isset($_POST['student_note']) && is_string($_POST['student_note'])) {
+                $note = trim(str_replace(["\r\n", "\r"], "\n", $_POST['student_note']));
+                $note = trim(mb_substr($note, 0, STUDENT_NOTE_MAX, 'UTF-8'));
+                try {
+                    $nq = $pdo->prepare("SELECT student_note FROM schedule_items WHERE id = ? AND student_id = ?");
+                    $nq->execute([$sched_id, $sid]);
+                    if ($note !== (string)$nq->fetchColumn()) {
+                        $nu = $pdo->prepare("UPDATE schedule_items
+                                             SET student_note = ?, student_note_at = " . ($note === '' ? 'NULL' : 'NOW()') . ", student_note_read_at = NULL
+                                             WHERE id = ? AND student_id = ?");
+                        $nu->execute([$note === '' ? null : $note, $sched_id, $sid]);
+                    }
+                } catch (Throwable $e) {
+                    $message = "Durum güncellendi ancak notun kaydedilemedi, lütfen tekrar dene.";
+                }
+            }
         }
     }
 
@@ -256,6 +279,7 @@ $sc = $pdo->prepare("
     LEFT JOIN coaching_subjects s ON t.subject_id = s.id
     LEFT JOIN education_resources er ON si.resource_id = er.id
     WHERE si.student_id = ? AND si.date BETWEEN ? AND ?
+    ORDER BY si.date ASC, si.item_order ASC, si.id ASC
 ");
 $sc->execute([$sid, $week_dates[0], $week_dates[6]]);
 $raw_items = $sc->fetchAll(PDO::FETCH_ASSOC);

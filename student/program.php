@@ -134,6 +134,7 @@
                             $resourceTitle = $item['resource_title'] ?? '';
                             $isVideoTask = (($item['action_type'] ?? '') === 'video');
                             $taskNote = trim((string)($item['task_note'] ?? ''));
+                            $studentNote = trim((string)($item['student_note'] ?? ''));
                             if ($isVideoTask) { $metricLabel = 'Video'; $metricClass = 'bg-red-600 text-white'; }
                             $safeItem = htmlspecialchars(json_encode($item, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                             $clickFn = $isVideoTask ? 'openVideoTaskModal' : 'openStatusModal';
@@ -176,6 +177,14 @@
                                     <?php if ($taskNote !== ''): ?>
                                     <div class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded px-1.5 py-0.5 mt-1 truncate" title="<?php echo htmlspecialchars($taskNote); ?>">
                                         📝 <?php echo htmlspecialchars($taskNote); ?>
+                                    </div>
+                                    <?php endif; ?>
+                                    <?php if ($studentNote !== ''): ?>
+                                    <div class="text-[10px] font-semibold text-[#223488] bg-[#eef1fb] border border-[#223488]/20 rounded px-1.5 py-0.5 mt-1" title="<?php echo htmlspecialchars($studentNote); ?>">
+                                        <div class="truncate">💬 Notum: <?php echo htmlspecialchars($studentNote); ?></div>
+                                        <?php if (!empty($item['student_note_read_at'])): ?>
+                                        <div class="text-[9px] font-bold text-emerald-600">✓ Öğretmenin gördü</div>
+                                        <?php endif; ?>
                                     </div>
                                     <?php endif; ?>
                                 </div>

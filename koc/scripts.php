@@ -115,6 +115,38 @@
             }
         };
 
+        // ▲▼ ile gün içinde sırala (dokunmatik cihazlar için; Sortable orada kapalı)
+        const updateMoveButtons = (list) => {
+            const tasks = list.querySelectorAll('.task-card');
+            tasks.forEach((el, i) => {
+                const up = el.querySelector('.tc-up'), down = el.querySelector('.tc-down');
+                if (up) up.disabled = (i === 0);
+                if (down) down.disabled = (i === tasks.length - 1);
+            });
+        };
+        document.querySelectorAll('.sortable-list').forEach(updateMoveButtons);
+        window.moveTaskInDay = async (btn, dir) => {
+            const card = btn.closest('.task-card'), list = btn.closest('.sortable-list');
+            if (!card || !list || list.dataset.busy) return; // önceki kayıt bitmeden yenisi başlamasın
+            const before = Array.from(list.querySelectorAll('.task-card'));
+            const other = before[before.indexOf(card) + dir];
+            if (!other) return;
+            list.dataset.busy = '1';
+            list.insertBefore(card, dir < 0 ? other : other.nextSibling);
+            updateMoveButtons(list);
+            let out = null;
+            try {
+                const ids = Array.from(list.querySelectorAll('.task-card')).map(el => el.getAttribute('data-id'));
+                out = await postScheduleAjax({ ajax: 'reorder_schedule', 'order[]': ids });
+            } catch (err) { console.warn('Hata:', err); }
+            if (!out || !out.ok) {
+                before.forEach(el => list.appendChild(el));
+                updateMoveButtons(list);
+                alert('Sıralama kaydedilemedi, eski sıraya dönüldü. ' + ((out && out.error) || 'Bağlantınızı kontrol edin.'));
+            }
+            delete list.dataset.busy;
+        };
+
         // Eski tablo artık yalnızca mobil/tablette görünüyor; oradaki dokunmatik
         // sürükle-bırak sorun çıkardığı için Sortable YALNIZCA masaüstü işaretçide
         // (fine pointer) etkin. Masaüstünde asıl arayüz zaten Planlama Stüdyosu.
@@ -130,10 +162,12 @@
                 animation: 150,
                 // A. Kendi içinde yer değişince
                 onUpdate: (evt) => {
+                    updateMoveButtons(evt.to);
                     saveSortOrder(evt.to);
                 },
                 // B. Taşıma veya Kopyalama
                 onAdd: async (evt) => {
+                    updateMoveButtons(evt.to); updateMoveButtons(evt.from);
                     const toDate = evt.to.getAttribute('data-date');
                     if (!toDate) return;
                     

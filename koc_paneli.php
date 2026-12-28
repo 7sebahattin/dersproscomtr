@@ -6,6 +6,7 @@ error_reporting(E_ALL);
 
 require_once 'db.php';
 require_once 'education_lib.php';
+require_once 'task_extras_lib.php';
 include 'header.php';
 
 // Yeni müfredat sistemi şeması + schedule_items.edu_topic_id garanti (idempotent)
@@ -33,6 +34,9 @@ try {
         $pdo->exec("ALTER TABLE schedule_items ADD COLUMN task_note VARCHAR(255) NULL DEFAULT NULL");
     }
 } catch (Throwable $e) { /* yeni sistem yoksa eski akış çalışmaya devam eder */ }
+
+// Öğrenci notu + gün içi sıralama kolonları (idempotent)
+task_extras_ensure_schema($pdo);
 
 // 1. GÜVENLİK
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] != 'teacher') {
@@ -122,8 +126,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
     // A. TAŞIMA
     if ($action === 'move_schedule') {
         try {
-            $up = $pdo->prepare("UPDATE schedule_items SET date = ? WHERE id = ? AND student_id = ?");
-            $up->execute([$toDate, $itemId, $sid]);
+            $cur = $pdo->prepare("SELECT date FROM schedule_items WHERE id = ? AND student_id = ?");
+            $cur->execute([$itemId, $sid]);
+            // Farklı güne taşınan görev o günün SONUNA gider; aynı günse sırası değişmez
+            if ($cur->fetchColumn() !== (string)$toDate) {
+                $up = $pdo->prepare("UPDATE schedule_items SET date = ?, item_order = ? WHERE id = ? AND student_id = ?");
+                $up->execute([$toDate, schedule_next_order($pdo, (int)$sid, (string)$toDate), $itemId, $sid]);
+            }
             echo json_encode(['ok' => true]); exit;
         } catch (Exception $e) { echo json_encode(['ok' => false, 'error' => 'Taşıma hatası.']); exit; }
     }
@@ -145,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
             foreach (['edu_topic_id','resource_title','resource_id','task_note','target_amount','correct_count','wrong_count'] as $c) {
                 if (array_key_exists($c, $row)) { $copyCols[] = $c; $copyVals[] = $row[$c]; }
             }
-            $copyCols[] = 'item_order'; $copyVals[] = 0;
+            $copyCols[] = 'item_order'; $copyVals[] = schedule_next_order($pdo, (int)$sid, (string)$toDate);
             $qm = implode(', ', array_fill(0, count($copyCols), '?'));
             $ins = $pdo->prepare("INSERT INTO schedule_items (".implode(', ', $copyCols).") VALUES ($qm)");
             $ins->execute($copyVals);
@@ -189,6 +198,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
             ];
         };
 
+        // İstemcinin gönderdiği gün içi sıra (0..9999); gönderilmediyse null
+        $orderOf = fn(array $it): ?int => (isset($it['item_order']) && is_numeric($it['item_order']))
+            ? max(0, min(9999, (int)$it['item_order'])) : null;
+
         $insCols = ['student_id','date','amount','action_type','status','topic_id','custom_subject','custom_topic','time_note'];
         foreach ($optCols as $c => $has) if ($has) $insCols[] = $c;
         $insCols[] = 'item_order';
@@ -223,13 +236,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
             try {
                 $pdo->beginTransaction();
                 foreach ($owned as $stuId) {
+                    $nextOrder = []; // gün → sıradaki sıra no (liste sırası korunur)
                     foreach ($items as $it) {
                         $n = is_array($it) ? $normalize($it) : null;
                         if (!$n) { $skipped++; continue; }
                         $n['opt']['bulk_id'] = $bulkId;
                         $vals = [$stuId, $n['date'], $n['amount'], $n['action_type'], 'bekliyor', null, $n['custom_subject'], $n['custom_topic'], $n['time_note']];
                         foreach ($optCols as $c => $has) if ($has) $vals[] = $n['opt'][$c];
-                        $vals[] = 0;
+                        $nextOrder[$n['date']] = $nextOrder[$n['date']] ?? schedule_next_order($pdo, $stuId, $n['date']);
+                        $vals[] = $nextOrder[$n['date']]++;
                         $ins->execute($vals);
                         $nCre++;
                     }
@@ -253,9 +268,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
 
         // UPDATE: status ve topic_id bilerek dokunulmaz (save_schedule ile aynı;
         // topic_id'yi yazmak eski müfredat bağını sessizce koparırdı).
-        $updSet = ['date=?','amount=?','action_type=?','custom_subject=?','custom_topic=?','time_note=?'];
+        // amount gönderilmediyse korunur: öğrencinin bu arada girdiği değer ezilmesin.
+        $updSet = ['date=?','amount=COALESCE(?, amount)','action_type=?','custom_subject=?','custom_topic=?','time_note=?'];
         foreach ($optCols as $c => $has) if ($has) $updSet[] = "$c=?";
         $upd = $pdo->prepare("UPDATE schedule_items SET ".implode(', ', $updSet)." WHERE id=? AND student_id=?");
+        // Yalnız gün/sıra değişen kartlar: görevin diğer alanlarına dokunulmaz
+        $updPos  = $pdo->prepare("UPDATE schedule_items SET date=?, item_order=? WHERE id=? AND student_id=?");
+        $curDate = $pdo->prepare("SELECT date FROM schedule_items WHERE id=? AND student_id=?");
 
         $del = $pdo->prepare("DELETE FROM schedule_items WHERE id=? AND student_id=?");
 
@@ -267,19 +286,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
                 if (!$n) { $skipped++; continue; }
                 $vals = [$sid, $n['date'], $n['amount'], $n['action_type'], 'bekliyor', null, $n['custom_subject'], $n['custom_topic'], $n['time_note']];
                 foreach ($optCols as $c => $has) if ($has) $vals[] = $n['opt'][$c];
-                $vals[] = 0;
+                $vals[] = $orderOf($it) ?? schedule_next_order($pdo, (int)$sid, $n['date']);
                 $ins->execute($vals);
                 $nCre++;
             }
             foreach ($update as $it) {
                 $id = is_array($it) ? (int)($it['id'] ?? 0) : 0;
-                $n  = ($id > 0 && is_array($it)) ? $normalize($it) : null;
-                if (!$n) { $skipped++; continue; }
-                $vals = [$n['date'], $n['amount'], $n['action_type'], $n['custom_subject'], $n['custom_topic'], $n['time_note']];
+                if ($id <= 0) { $skipped++; continue; }
+                $posOnly = !array_key_exists('action_type', $it); // istemci yalnız konum gönderdi
+                $n    = $posOnly ? null : $normalize($it);
+                $date = $posOnly ? (string)($it['date'] ?? '') : (string)($n['date'] ?? '');
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { $skipped++; continue; }
+
+                // Sıra gönderilmediyse: aynı günde kalan olduğu yerde, gün değiştiren günün sonunda
+                $order = $orderOf($it);
+                if ($order === null) {
+                    $curDate->execute([$id, $sid]);
+                    if ($curDate->fetchColumn() !== $date) $order = schedule_next_order($pdo, (int)$sid, $date);
+                }
+                $changed = 0;
+                if ($order !== null) {
+                    $updPos->execute([$date, $order, $id, $sid]); // sahiplik koşulu WHERE'de
+                    $changed = $updPos->rowCount();
+                }
+                if ($posOnly) { $nUpd += $changed > 0 ? 1 : 0; continue; }
+
+                $amt  = (array_key_exists('amount', $it) || $n['action_type'] === 'video') ? $n['amount'] : null;
+                $vals = [$n['date'], $amt, $n['action_type'], $n['custom_subject'], $n['custom_topic'], $n['time_note']];
                 foreach ($optCols as $c => $has) if ($has) $vals[] = $n['opt'][$c];
                 $vals[] = $id; $vals[] = $sid; // sahiplik koşulu WHERE'de
                 $upd->execute($vals);
-                $nUpd += $upd->rowCount() > 0 ? 1 : 0;
+                $nUpd += ($changed + $upd->rowCount()) > 0 ? 1 : 0;
             }
             foreach ($delete as $id) {
                 $id = (int)$id;
@@ -426,14 +463,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
             try {
                 $sql = "UPDATE schedule_items SET item_order = ? WHERE id = ? AND student_id = ?";
                 $stmt = $pdo->prepare($sql);
-                foreach ($orderList as $index => $id) {
-                    $stmt->execute([$index, $id, $sid]);
+                $pdo->beginTransaction();
+                $order = 0;
+                foreach ($orderList as $id) {
+                    $id = is_scalar($id) ? (int)$id : 0;
+                    if ($id > 0) $stmt->execute([++$order, $id, $sid]);
                 }
+                $pdo->commit();
                 echo json_encode(['ok' => true]); exit;
-            } catch (Exception $e) {
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
                 echo json_encode(['ok' => false, 'error' => 'Sıralama hatası.']); exit;
             }
         }
+    }
+
+    // D. ÖĞRENCİ NOTU — okundu işaretle; pencerede göstermek için güncel satırı döndür
+    if ($action === 'student_note_read') {
+        try {
+            $pdo->prepare("UPDATE schedule_items SET student_note_read_at = NOW()
+                           WHERE id = ? AND student_id = ? AND student_note_read_at IS NULL AND student_note <> ''")
+                ->execute([$itemId, $sid]);
+            $q = $pdo->prepare("SELECT date, action_type, status, amount, target_amount, correct_count, wrong_count,
+                                       student_note, student_note_at, student_note_read_at
+                                FROM schedule_items WHERE id = ? AND student_id = ?");
+            $q->execute([$itemId, $sid]);
+            $row = $q->fetch(PDO::FETCH_ASSOC);
+            if (!$row) { echo json_encode(['ok' => false, 'error' => 'Görev bulunamadı.']); exit; }
+            echo json_encode(['ok' => true, 'item' => $row], JSON_UNESCAPED_UNICODE); exit;
+        } catch (Throwable $e) { echo json_encode(['ok' => false, 'error' => 'Not okundu işaretlenemedi.']); exit; }
+    }
+
+    // D2. NOTTAN GÖREV — eksik kalan kısım aynı ders/konuyla yeni görev olur.
+    //     Ders kimliği istemciden değil, sahipliği doğrulanan kaynak satırdan alınır.
+    if ($action === 'task_from_note') {
+        try {
+            $get = $pdo->prepare("SELECT * FROM schedule_items WHERE id = ? AND student_id = ? LIMIT 1");
+            $get->execute([$itemId, $sid]);
+            $row = $get->fetch(PDO::FETCH_ASSOC);
+            if (!$row) { echo json_encode(['ok' => false, 'error' => 'Görev bulunamadı.']); exit; }
+
+            $date = (string)($_POST['date'] ?? '');
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+                echo json_encode(['ok' => false, 'error' => 'Geçersiz tarih.']); exit;
+            }
+            if ($row['action_type'] === 'video') {
+                $act = 'video'; $amt = 1; // video görevde miktar tek video sabittir
+            } else {
+                $act = (string)($_POST['action_type'] ?? '');
+                $amt = (int)($_POST['amount'] ?? 0);
+                if (!in_array($act, ['soru','konu'], true)) { echo json_encode(['ok' => false, 'error' => 'Geçersiz görev türü.']); exit; }
+                if ($amt < 1 || $amt > 9999) { echo json_encode(['ok' => false, 'error' => 'Miktar 1 ile 9999 arasında olmalı.']); exit; }
+            }
+
+            $cols = ['student_id','date','amount','action_type','status'];
+            $vals = [$sid, $date, $amt, $act, 'bekliyor'];
+            foreach (['topic_id','edu_topic_id','custom_subject','custom_topic','resource_id','resource_title'] as $c) {
+                if (array_key_exists($c, $row)) { $cols[] = $c; $vals[] = $row[$c]; }
+            }
+            if (array_key_exists('task_note', $row)) {
+                $cols[] = 'task_note'; $vals[] = mb_substr(trim((string)($_POST['task_note'] ?? '')), 0, 255) ?: null;
+            }
+            $cols[] = 'item_order'; $vals[] = schedule_next_order($pdo, (int)$sid, $date);
+            $qm = implode(', ', array_fill(0, count($cols), '?'));
+            $pdo->prepare("INSERT INTO schedule_items (".implode(', ', $cols).") VALUES ($qm)")->execute($vals);
+            echo json_encode(['ok' => true, 'new_id' => (int)$pdo->lastInsertId(), 'date' => $date]); exit;
+        } catch (Throwable $e) { echo json_encode(['ok' => false, 'error' => 'Görev eklenemedi.']); exit; }
     }
 
     echo json_encode(['ok' => false, 'error' => 'Bilinmeyen işlem.']); exit;
@@ -547,7 +642,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !isset($_POST['ajax'])) {
             $cols = ['student_id','date','amount','action_type','status','topic_id','custom_subject','custom_topic','time_note'];
             $vals = [$sid, $date, $amt, $act, $st, $tid, $csub, $ctop, $tn];
             foreach ($optCols as $c => $has) { if ($has) { $cols[] = $c; $vals[] = $optVals[$c]; } }
-            $cols[] = 'item_order'; $vals[] = 0;
+            $cols[] = 'item_order'; $vals[] = schedule_next_order($pdo, (int)$sid, (string)$date);
             $qm = implode(', ', array_fill(0, count($cols), '?'));
             $pdo->prepare("INSERT INTO schedule_items (".implode(', ', $cols).") VALUES ($qm)")->execute($vals);
         }
@@ -884,6 +979,7 @@ try { $all_subjects = $pdo->query("SELECT * FROM coaching_subjects ORDER BY cate
 </div>
 
 <?php include 'koc/modals.php'; ?>
+<?php include 'koc/ogrenci_notu.php'; // Öğrenci notu penceresi (iki görünüm de kullanır) ?>
 <?php include 'koc/planlayici.php'; // Planlama Stüdyosu (window.eduTopicStats için modals'tan sonra) ?>
 <?php include 'koc/scripts.php'; ?>
 <?php ob_end_flush(); ?>

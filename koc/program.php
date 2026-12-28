@@ -182,6 +182,8 @@
                                 $metricClass = 'bg-red-600 text-white';
                             }
                             $taskNote = trim((string)($item['task_note'] ?? ''));
+                            $hasStuNote = trim((string)($item['student_note'] ?? '')) !== '';
+                            $noteUnread = $hasStuNote && empty($item['student_note_read_at']);
 
                             $title    = $eduSubj  ?: (!empty($item['topic_name']) ? ($item['subject_name'] ?? '') : ($item['custom_subject'] ?? ''));
                             $subtitle = $eduTopic ?: (!empty($item['topic_name']) ? ($item['topic_name'] ?? '') : ($item['custom_topic'] ?? ''));
@@ -191,7 +193,7 @@
                             <div data-id="<?php echo $item['id']; ?>"
                                  data-item='<?php echo $safeItem; ?>'
                                  data-cat="<?php echo $safeCat; ?>"
-                                 class="task-card group relative rounded-xl border-l-4 border border-slate-200 <?php echo $borderClass; ?> p-2.5 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                                 class="task-card group relative rounded-xl border-l-4 border border-slate-200 <?php echo $borderClass; ?> p-2.5 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer<?php echo $noteUnread ? ' stu-note-ring' : ''; ?>"
                                  onclick='openEditModal(JSON.parse(this.dataset.item), this.dataset.cat)'>
 
                                 <div class="flex items-center justify-between mb-1.5 gap-2">
@@ -218,7 +220,11 @@
                                             </span>
                                         <?php endif; ?>
                                     </div>
-                                    <span class="text-sm shrink-0"><?php echo $statusIcon; ?></span>
+                                    <span class="flex items-center gap-1 shrink-0">
+                                        <button type="button" class="tc-up w-8 h-8 rounded-lg border border-slate-200 bg-white text-[#223488] text-[11px] font-black leading-none active:scale-95 transition disabled:opacity-30" title="Yukarı taşı" aria-label="Yukarı taşı" onclick="event.stopPropagation(); moveTaskInDay(this, -1)">▲</button>
+                                        <button type="button" class="tc-down w-8 h-8 rounded-lg border border-slate-200 bg-white text-[#223488] text-[11px] font-black leading-none active:scale-95 transition disabled:opacity-30" title="Aşağı taşı" aria-label="Aşağı taşı" onclick="event.stopPropagation(); moveTaskInDay(this, 1)">▼</button>
+                                        <span class="text-sm"><?php echo $statusIcon; ?></span>
+                                    </span>
                                 </div>
 
                                 <div>
@@ -232,6 +238,10 @@
                                     <div class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 truncate" title="<?php echo htmlspecialchars($taskNote); ?>">
                                         📝 <?php echo htmlspecialchars($taskNote); ?>
                                     </div>
+                                    <?php endif; ?>
+                                    <?php if ($hasStuNote): ?>
+                                    <button type="button" class="stu-note-btn mt-1.5 py-2 text-[11px] <?php echo $noteUnread ? 'is-unread' : ''; ?>"
+                                            onclick="event.stopPropagation(); openStudentNote(JSON.parse(this.closest('.task-card').dataset.item))">💬 ÖĞRENCİ NOTU</button>
                                     <?php endif; ?>
                                 </div>
 
