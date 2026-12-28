@@ -484,6 +484,7 @@
         // Öğretmene not: her açılışta sıfırlanır (önceki görevin notu kalmasın)
         document.getElementById('statusStudentNote').value = item.student_note || '';
         updateStatusNoteCount();
+        toggleStatusNote(!!item.student_note);
         // Yeni mobil arayüz: çipleri ve ilerleme çubuğunu doldurulan değerlerle senkronla
         if (typeof syncStatusModalUI === 'function') syncStatusModalUI();
         document.getElementById('statusModal').classList.remove('hidden');
