@@ -194,6 +194,7 @@ try {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="DersPROS">
     <link rel="apple-touch-icon" href="<?php echo $B; ?>/assets/images/apple-touch-icon.png?v=2">
+    <script src="<?php echo $B; ?>/assets/js/uygulama-kur.js?v=<?php echo (int)@filemtime(__DIR__ . '/assets/js/uygulama-kur.js'); ?>"></script>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -204,6 +205,10 @@ try {
         ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
         .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        /* Uygulamayı indir alanları (sınıfları assets/js/uygulama-kur.js yönetir) */
+        .dp-install-bar { display: none; }
+        html.dp-show-install .dp-install-bar { display: block; }
+        html.dp-standalone .dp-install-ui { display: none !important; }
     </style>
 </head>
 <body class="bg-indigo-50 text-slate-700 flex flex-col min-h-screen <?php echo $isLoggedIn ? 'pb-20' : ''; ?> lg:pb-0"> 
@@ -325,6 +330,7 @@ if ($__host === 'derspros.com.tr' || $__host === 'www.derspros.com.tr'):
                                 </a>
                                 <?php endif; ?>
                                 <a href="<?php echo $B; ?>/profil.php" class="block px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-600 text-xs">⚙️ Ayarlar</a>
+                                <a href="<?php echo $B; ?>/uygulama.php" class="dp-install-ui block px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-600 text-xs">📲 Uygulamayı İndir</a>
                                 <a href="<?php echo $B; ?>/logout.php" class="flex items-center gap-2 w-full px-3 py-2 rounded-lg hover:bg-red-50 text-red-500 text-xs font-bold">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                                     Çıkış
@@ -362,6 +368,26 @@ if ($__host === 'derspros.com.tr' || $__host === 'www.derspros.com.tr'):
         </div>
     </div>
 </nav>
+
+<?php
+// UYGULAMAYI İNDİR ŞERİDİ — yalnızca tarayıcıdan girenlere görünür. Kapatılınca
+// 14 gün gizlenir. Sınav ekranında ve kurulum sayfasının kendisinde basılmaz.
+if (!in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['sinav_coz.php', 'uygulama.php'], true)):
+?>
+<div class="dp-install-bar bg-[#223488] text-white" role="region" aria-label="Uygulamayı indir">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-3">
+        <img src="<?php echo $B; ?>/assets/images/icon-192.png?v=2" alt="" class="w-9 h-9 rounded-lg flex-shrink-0">
+        <p class="flex-1 min-w-0 text-xs sm:text-sm leading-snug">
+            <span class="block sm:inline font-bold">DersPROS uygulamasını indir</span>
+            <span class="block sm:inline text-blue-100 sm:ml-1">Telefonuna veya bilgisayarına kur, tek dokunuşla aç.</span>
+        </p>
+        <a href="<?php echo $B; ?>/uygulama.php" data-dp-install class="flex-shrink-0 bg-[#ec9731] hover:bg-[#d68625] text-[#1a2866] font-bold text-xs sm:text-sm px-4 py-2 rounded-lg transition">İndir</a>
+        <button type="button" data-dp-install-dismiss aria-label="Kapat" class="flex-shrink-0 -mr-2 p-2 text-blue-200 hover:text-white transition">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php if ($isLoggedIn): ?>
 <div class="lg:hidden fixed bottom-0 left-0 w-full z-[100] bg-white border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] pb-safe">
@@ -436,6 +462,9 @@ if ($__host === 'derspros.com.tr' || $__host === 'www.derspros.com.tr'):
             <?php endif; ?>
             <a href="<?php echo $B; ?>/profil.php" class="flex flex-col items-center justify-center p-4 bg-blue-50 rounded-xl border border-blue-100">
                 <span class="text-2xl mb-1">⚙️</span><span class="text-xs font-bold text-blue-600">Ayarlar</span>
+            </a>
+            <a href="<?php echo $B; ?>/uygulama.php" class="dp-install-ui flex flex-col items-center justify-center p-4 bg-orange-50 rounded-xl border border-orange-100">
+                <span class="text-2xl mb-1">📲</span><span class="text-xs font-bold text-orange-700">Uygulamayı İndir</span>
             </a>
             <?php endif; ?>
         </div>

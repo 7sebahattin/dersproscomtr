@@ -29,6 +29,7 @@ if (!$hideFooterForTeacher):
                 <h4 class="font-bold text-gray-800 mb-4 text-lg">Destek</h4>
                 <ul class="space-y-3 text-sm text-gray-500">
                     <li><a href="<?php echo defined('BASE_URL') ? BASE_URL : ''; ?>/destek/sss.php" class="hover:text-red-600 transition-colors duration-200 flex items-center gap-1"><i class="fas fa-angle-right text-xs"></i> Sıkça Sorulan Sorular</a></li>
+                    <li class="dp-install-ui"><a href="<?php echo defined('BASE_URL') ? BASE_URL : ''; ?>/uygulama.php" class="hover:text-red-600 transition-colors duration-200 flex items-center gap-1"><i class="fas fa-angle-right text-xs"></i> Uygulamayı İndir</a></li>
 
                     <li><a href="<?php echo defined('BASE_URL') ? BASE_URL : ''; ?>/destek/kullanim-kosullari.php" class="hover:text-red-600 transition-colors duration-200 flex items-center gap-1"><i class="fas fa-angle-right text-xs"></i> Kullanım Koşulları</a></li>
                     <li><a href="<?php echo defined('BASE_URL') ? BASE_URL : ''; ?>/destek/gizlilik.php" class="hover:text-red-600 transition-colors duration-200 flex items-center gap-1"><i class="fas fa-angle-right text-xs"></i> Gizlilik Politikası</a></li>
