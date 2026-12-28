@@ -135,6 +135,8 @@ $gunlerTR = ['Sunday'=>'Pazar','Monday'=>'Pazartesi','Tuesday'=>'Salı','Wednesd
     <?php include 'veli/sidebar.php'; ?>
 
     <main class="flex-grow overflow-y-auto p-4 md:p-8">
+
+        <?php include 'veli/bildirim_izni.php'; ?>
         
         <?php if ($selected_student): ?>
             <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
