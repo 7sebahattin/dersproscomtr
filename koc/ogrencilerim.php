@@ -44,6 +44,18 @@ function ogr_validate_grade_track(string $level, string $grade, string $track): 
     return [$grade, $track];
 }
 
+// users.email NOT NULL + UNIQUE: boş bırakılırsa koc_paneli.php ile aynı yer tutucu adres kullanılır
+function ogr_email_or_placeholder(string $email, string $username): string {
+    return $email !== '' ? $email : $username . '@derspros.com';
+}
+
+// E-posta başka bir kullanıcıda kayıtlı mı? ($excludeId: güncellenen öğrencinin kendisi)
+function ogr_email_taken(PDO $pdo, string $email, int $excludeId = 0): bool {
+    $st = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1");
+    $st->execute([$email, $excludeId]);
+    return (bool)$st->fetchColumn();
+}
+
 // --- İŞLEMLER (POST) ---
 
 // 1. Öğrenci Ekleme
@@ -53,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['create_student'])) {
     $u_name   = trim($_POST['first_name']);
     $u_last   = trim($_POST['last_name']);
     $u_level  = $_POST['school_level'] ?? 'Lise';
-    $u_email  = trim($_POST['email']);
+    $u_email  = ogr_email_or_placeholder(trim($_POST['email'] ?? ''), $u_user);
     $u_phone  = trim($_POST['phone']);
     $u_pname  = trim($_POST['parent_name']  ?? '');
     $u_pphone = trim($_POST['parent_phone'] ?? '');
@@ -64,6 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['create_student'])) {
 
     if ($check->rowCount() > 0) {
         $error = "Bu kullanıcı adı zaten kullanımda.";
+    } elseif (ogr_email_taken($pdo, $u_email)) {
+        $error = "Bu e-posta adresi zaten kayıtlı. Öğrencinin hesabı varsa \"Öğrenci Bağla\" ile listenize ekleyin; yoksa farklı bir e-posta girin veya alanı boş bırakın.";
     } else {
         try {
             $passHash = password_hash($u_pass, PASSWORD_DEFAULT);
@@ -76,7 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['create_student'])) {
                 $message = "Öğrenci başarıyla sisteme eklendi.";
             }
         } catch (PDOException $e) {
-            $error = "Veritabanı hatası: " . $e->getMessage();
+            error_log('ogrencilerim create_student: ' . $e->getMessage());
+            $error = "Öğrenci kaydedilirken bir sorun oluştu. Lütfen tekrar deneyin.";
         }
     }
 }
@@ -86,17 +101,23 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_student'])) {
     $sid = $_POST['student_id'];
     $fname = $_POST['first_name'];
     $lname = $_POST['last_name'];
-    $email = $_POST['email'];
+    $email = trim($_POST['email'] ?? '');
     $phone = $_POST['phone'];
     $pname = $_POST['parent_name'];
     $pphone = $_POST['parent_phone'];
     $level = $_POST['school_level'];
     [$grade, $track] = ogr_validate_grade_track($level, trim($_POST['grade'] ?? ''), trim($_POST['track'] ?? ''));
 
-    $checkRel = $pdo->prepare("SELECT id FROM coaching_relationships WHERE teacher_id = ? AND student_id = ?");
+    $checkRel = $pdo->prepare("SELECT u.username FROM coaching_relationships cr JOIN users u ON u.id = cr.student_id WHERE cr.teacher_id = ? AND cr.student_id = ?");
     $checkRel->execute([$teacher_id, $sid]);
+    $relUser = $checkRel->fetch(PDO::FETCH_ASSOC);
+    if ($relUser) {
+        $email = ogr_email_or_placeholder($email, $relUser['username']);
+    }
 
-    if ($checkRel->rowCount() > 0) {
+    if ($relUser && ogr_email_taken($pdo, $email, (int)$sid)) {
+        $error = "Bu e-posta adresi başka bir kullanıcıda kayıtlı. Lütfen farklı bir e-posta girin.";
+    } elseif ($relUser) {
         $sql = "UPDATE users SET first_name=?, last_name=?, email=?, phone=?, parent_name=?, parent_phone=?, school_level=?, grade=?, track=? WHERE id=?";
         $stmt = $pdo->prepare($sql);
         if ($stmt->execute([$fname, $lname, $email, $phone, $pname, $pphone, $level, $grade, $track, $sid])) {
