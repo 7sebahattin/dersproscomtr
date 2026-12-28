@@ -38,6 +38,9 @@ foreach (($raw_items ?? []) as $it) {
         'resource_id'    => $it['resource_id'] ?? null,
         'yt_library_id'  => !empty($it['yt_library_id']) ? (int)$it['yt_library_id'] : null,
         'yt_duration'    => (int)($it['yt_duration'] ?? 0),
+        'yt_badge'       => (string)($it['yt_badge'] ?? ''),
+        'yt_tone'        => (string)($it['yt_tone'] ?? ''),
+        'yt_pct'         => (int)($it['yt_pct'] ?? 0),
         'resource_title' => (string)($it['resource_title'] ?? ''),
         'resource_type'  => (string)($it['resource_type'] ?? ''),
         'category'       => (string)$category,
@@ -63,6 +66,11 @@ try {
 } catch (Throwable $e) {}
 ?>
 <style>
+/* Video izlenme etiketi (planlayıcı + mobil program kartları) */
+.yt-tone-ok    { color:#047857; background:#ecfdf5; border-color:#a7f3d0; }
+.yt-tone-warn  { color:#b45309; background:#fffbeb; border-color:#fde68a; }
+.yt-tone-bad   { color:#b91c1c; background:#fef2f2; border-color:#fecaca; }
+.yt-tone-claim { color:#7e22ce; background:#faf5ff; border-color:#e9d5ff; }
 /* Hafta tahtasının yatay kaydırma çubuğu — daha belirgin */
 #plannerStudio .ps-board-scroll{ scrollbar-width:auto; scrollbar-color:#223488 #e2e8f0; }
 #plannerStudio .ps-board-scroll::-webkit-scrollbar{ height:14px; }
@@ -93,7 +101,7 @@ try {
                 <!-- GÖREV SEÇ = eski Müfredat + Manuel birleşimi (iç ad 'mufredat' korunur) -->
                 <button type="button" data-pstab="mufredat" class="ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight bg-[#ec9731] text-white transition">🎯 GÖREV SEÇ</button>
                 <button type="button" data-pstab="kaynak"   class="ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight text-slate-500 hover:text-[#223488] transition">🔗 KAYNAK</button>
-                <button type="button" data-pstab="youtube"  class="ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight text-slate-500 hover:text-[#223488] transition">📺 YOUTUBE</button>
+                <button type="button" data-pstab="youtube"  class="ps-tab flex-auto px-1 py-2 rounded-lg whitespace-nowrap tracking-tight text-slate-500 hover:text-[#223488] transition"><img src="<?php echo BASE_URL; ?>/assets/images/youtube.svg" alt="" class="inline w-3.5 h-3.5 align-[-3px]"> YOUTUBE</button>
                 <!-- Sepet: Analiz'den + ile eklenen konular (kompakt, rozetli) -->
                 <button type="button" data-pstab="sepet" class="ps-tab relative shrink-0 px-2 py-2 rounded-lg text-slate-500 hover:text-[#223488] transition" title="Sepet — Analiz sekmesinden eklenen konular">
                     🧺<span id="psBasketCount" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-black leading-4 text-center"></span>
@@ -575,6 +583,16 @@ try {
         saveDraft();
     }
 
+    // Kayıtlı video görevinde öğrencinin izleme durumu. Değer hep sunucudan gelen halden (original) okunur:
+    // taslaktaki kopya eskimiş olabilir. Kartın videosu değiştirildiyse gösterilmez.
+    function watchHtml(c){
+        var o = c.id ? original[c.id] : null;
+        if (!o || !o.yt_badge || String(o.yt_library_id || '') !== String(c.yt_library_id || '') || String(o.resource_id || '') !== String(c.resource_id || '')) return '';
+        return '<div class="flex items-center gap-1 mt-1">' +
+            '<span class="flex-1 h-1 rounded-full bg-slate-200 overflow-hidden"><span class="block h-full rounded-full bg-emerald-500" style="width:' + o.yt_pct + '%"></span></span>' +
+            '<span class="yt-tone-' + esc(o.yt_tone) + ' text-[8px] font-black border rounded px-1 shrink-0">' + esc(o.yt_badge) + '</span></div>';
+    }
+
     function cardEl(c, isFirst, isLast){
         var el = document.createElement('div');
         el.dataset.uid = c.uid;
@@ -601,7 +619,7 @@ try {
         el.draggable = true;
         el.innerHTML =
             '<div class="flex items-center justify-between gap-1 mb-0.5">' +
-                '<span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded ' + (c.resource_title ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-[#223488] text-white') + ' truncate min-w-0 max-w-[110px]">' + (c.yt_library_id ? '📺 YOUTUBE' : esc(c.resource_title || c.category || 'Diğer')) + '</span>' +
+                '<span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded ' + (c.resource_title ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-[#223488] text-white') + ' truncate min-w-0 max-w-[110px]">' + (c.yt_library_id ? '<img src="<?php echo BASE_URL; ?>/assets/images/youtube.svg" alt="" class="inline w-3 h-3 align-[-2px]"> YOUTUBE' : esc(c.resource_title || c.category || 'Diğer')) + '</span>' +
                 '<span class="flex items-center gap-1 shrink-0">' +
                     '<button type="button" class="ps-up text-[9px] leading-none px-0.5 py-0.5 rounded text-[#223488] hover:bg-indigo-100 disabled:opacity-20 disabled:cursor-default transition" title="Yukarı taşı" aria-label="Yukarı taşı"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
                     '<button type="button" class="ps-down text-[9px] leading-none px-0.5 py-0.5 rounded text-[#223488] hover:bg-indigo-100 disabled:opacity-20 disabled:cursor-default transition" title="Aşağı taşı" aria-label="Aşağı taşı"' + (isLast ? ' disabled' : '') + '>▼</button>' +
@@ -614,6 +632,7 @@ try {
             '<p class="text-[11px] font-extrabold text-slate-900 leading-tight break-words">' + esc(c.subject || '-') + '</p>' +
             '<p class="text-[10px] font-semibold text-[#314595] leading-snug break-words">' + esc(c.topic || '-') + '</p>' +
             (c.yt_library_id && c.resource_title ? '<p class="text-[9px] font-semibold text-slate-600 leading-snug break-words line-clamp-2 mt-0.5" title="' + esc(c.resource_title) + '">' + esc(c.resource_title) + '</p>' : '') +
+            watchHtml(c) +
             '<div class="flex items-center gap-1 mt-1 flex-wrap">' +
                 '<span class="' + am[1] + ' text-white rounded px-1.5 py-[1px] text-[8px] font-black">' + c.amount + ' ' + am[0] + (dur ? ' · ' + dur : '') + '</span>' +
                 (c.time_note ? '<span class="text-[8px] font-bold text-[#ec9731]">⏰' + esc(c.time_note) + '</span>' : '') +

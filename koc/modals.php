@@ -41,7 +41,7 @@
                 <div class="flex bg-slate-100 p-1 rounded-xl mb-4 border border-slate-200 text-[9px] sm:text-[11px] font-bold leading-tight">
                     <button type="button" data-etab="mufredat" class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap bg-[#ec9731] text-white shadow-sm transition"><span class="block sm:inline text-sm sm:text-[11px]">📚</span> MÜFREDATTAN</button>
                     <button type="button" data-etab="kaynak"   class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap text-slate-500 hover:text-[#223488] transition"><span class="block sm:inline text-sm sm:text-[11px]">🔗</span> KAYNAKTAN</button>
-                    <button type="button" data-etab="youtube"  class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap text-slate-500 hover:text-[#223488] transition"><span class="block sm:inline text-sm sm:text-[11px]">📺</span> YOUTUBE</button>
+                    <button type="button" data-etab="youtube"  class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap text-slate-500 hover:text-[#223488] transition"><img src="<?php echo BASE_URL; ?>/assets/images/youtube.svg" alt="" class="block mx-auto sm:inline sm:mx-0 w-[18px] h-[18px] sm:align-[-4px]"> YOUTUBE</button>
                     <button type="button" data-etab="manuel"   class="edu-tab flex-1 py-2 sm:py-2.5 rounded-lg whitespace-nowrap text-slate-500 hover:text-[#223488] transition"><span class="block sm:inline text-sm sm:text-[11px]">✏️</span> MANUEL</button>
                 </div>
 
@@ -444,7 +444,7 @@ if (!empty($sid)) {
         if (!ytId && ytVid) ytVid.value = '';
         videoMode(!!ytId || (resourceType === 'video' && !!resourceId));
         if (eduId || topic) {
-            chosenTxt.textContent = (subject ? subject + ' › ' : '') + (topic || '') + (ytId && resourceTitle ? ' · 📺 ' + resourceTitle : '');
+            chosenTxt.textContent = (subject ? subject + ' › ' : '') + (topic || '') + (ytId && resourceTitle ? ' · ▶ ' + resourceTitle : '');
             chosenBox.classList.remove('hidden');
         } else {
             chosenBox.classList.add('hidden');

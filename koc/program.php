@@ -200,7 +200,7 @@
                                 <div class="flex items-center justify-between mb-1.5 gap-2">
                                     <div class="flex items-center gap-1.5 min-w-0">
                                         <?php if ($isVideoTask): ?>
-                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide bg-red-600 text-white shrink-0"><?php echo $isYtTask ? '📺 YOUTUBE' : '🎬 VİDEO'; ?></span>
+                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide shrink-0 <?php echo $isYtTask ? 'inline-flex items-center gap-1 bg-red-50 text-red-600 border border-red-200' : 'bg-red-600 text-white'; ?>"><?php echo $isYtTask ? '<img src="' . BASE_URL . '/assets/images/youtube.svg" alt="" class="w-3.5 h-3.5">YOUTUBE' : '🎬 VİDEO'; ?></span>
                                         <?php if ($resourceTitle !== '' && !$isYtTask): // YouTube başlığı uzundur: aşağıda tam satır ?>
                                         <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide bg-red-50 text-red-600 border border-red-200 shrink-0 truncate max-w-[100px]" title="Kaynak: <?php echo htmlspecialchars($resourceTitle); ?>">
                                             <?php echo htmlspecialchars($resourceTitle); ?>
@@ -237,6 +237,12 @@
                                     </div>
                                     <?php if ($isYtTask && $resourceTitle !== ''): ?>
                                     <div class="text-[11px] font-semibold text-slate-600 leading-snug break-words line-clamp-2 mt-0.5" title="<?php echo htmlspecialchars($resourceTitle); ?>"><?php echo htmlspecialchars($resourceTitle); ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($item['yt_badge'])): ?>
+                                    <div class="flex items-center gap-1.5 mt-1">
+                                        <span class="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden"><span class="block h-full rounded-full bg-emerald-500" style="width:<?php echo (int)$item['yt_pct']; ?>%"></span></span>
+                                        <span class="yt-tone-<?php echo htmlspecialchars($item['yt_tone']); ?> text-[10px] font-black border rounded px-1 shrink-0"><?php echo htmlspecialchars($item['yt_badge']); ?></span>
+                                    </div>
                                     <?php endif; ?>
                                     <?php if ($taskNote !== ''): ?>
                                     <div class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 truncate" title="<?php echo htmlspecialchars($taskNote); ?>">

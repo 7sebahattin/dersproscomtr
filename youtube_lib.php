@@ -767,9 +767,39 @@ function yt_watch_opened_external(PDO $pdo, int $studentId, int $itemId): array
     return ['ok' => true];
 }
 
+/** İzlenme yüzdesi (0-100). */
+function yt_pct(int $unique, int $duration): int
+{
+    return $duration > 0 ? min(100, (int)floor(100 * $unique / $duration)) : 0;
+}
+
+/**
+ * Görevin izlenme durumu: tam (≥%90) · kismi · izlenmedi ·
+ * beyan (yapıldı dedi ama sitede izlemedi ya da YouTube'da açıp sitede çok az izledi)
+ */
+function yt_watch_state(string $status, int $unique, int $duration, bool $openedYt): string
+{
+    $pct = yt_pct($unique, $duration);
+    if ($pct >= YT_FULL_PCT) return 'tam';
+    if ($status === 'yapildi' && ($unique < 10 || ($openedYt && $pct < 10))) return 'beyan';
+    return $unique > 0 ? 'kismi' : 'izlenmedi';
+}
+
+/** Koçun program kartındaki izlenme etiketi: [metin, ton, yüzde]. Gösterilecek bir şey yoksa metin boş. */
+function yt_watch_badge(string $status, int $unique, int $duration, bool $openedYt): array
+{
+    $pct = yt_pct($unique, $duration);
+    switch (yt_watch_state($status, $unique, $duration, $openedYt)) {
+        case 'tam':   return ["%$pct izlendi", 'ok', $pct];
+        case 'beyan': return ['Beyan', 'claim', $pct];
+        case 'kismi': return $status === 'yapildi' && $pct < 50 ? ["⚠ %$pct izlendi", 'bad', $pct] : ["%$pct izlendi", 'warn', $pct];
+    }
+    return ['', '', 0];
+}
+
 /**
  * Koç raporu: öğrencinin tarih aralığındaki tüm YouTube görevleri + izleme verisi.
- * state: tam (≥%90) · kismi · beyan (yapıldı dedi, sitede neredeyse hiç izlemedi) · izlenmedi
+ * state: bkz. yt_watch_state
  */
 function yt_report(PDO $pdo, int $studentId, string $from, string $to): array
 {
@@ -799,9 +829,9 @@ function yt_report(PDO $pdo, int $studentId, string $from, string $to): array
         }
         $dur = (int)($r['duration_sec'] ?: $r['lib_dur']);
         $uniq = (int)$r['unique_sec']; $watched = (int)$r['watched_sec'];
-        $pct  = $dur > 0 ? min(100, (int)floor(100 * $uniq / $dur)) : 0;
+        $pct  = yt_pct($uniq, $dur);
         $rew  = strlen((string)$r['cover']) - substr_count((string)$r['cover'], '0') - substr_count((string)$r['cover'], '1');
-        $state = $pct >= YT_FULL_PCT ? 'tam' : ($r['status'] === 'yapildi' && $pct < 10 ? 'beyan' : ($uniq > 0 ? 'kismi' : 'izlenmedi'));
+        $state = yt_watch_state((string)$r['status'], $uniq, $dur, (bool)$r['yt_opened_at']);
         $subject = $r['lesson_name'] ? $r['category_name'] . ' ' . $r['lesson_name'] : ($r['custom_subject'] ?: 'Diğer');
         $rows[] = [
             'item_id' => (int)$r['item_id'], 'date' => $r['date'], 'status' => $r['status'], 'state' => $state,

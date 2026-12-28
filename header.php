@@ -273,7 +273,7 @@ if ($__host === 'derspros.com.tr' || $__host === 'www.derspros.com.tr'):
 
                 <?php if ($isLoggedIn && $myRole === 'teacher'): ?>
                     <a href="<?php echo $B; ?>/koc/mufredat_v2.php" class="text-slate-600 hover:text-blue-600 transition px-3 py-2 rounded-lg hover:bg-slate-50">📚 Müfredat Yükle</a>
-                    <a href="<?php echo $B; ?>/koc/youtube.php" class="text-slate-600 hover:text-blue-600 transition px-3 py-2 rounded-lg hover:bg-slate-50">📺 YouTube</a>
+                    <a href="<?php echo $B; ?>/koc/youtube.php" class="text-slate-600 hover:text-blue-600 transition px-3 py-2 rounded-lg hover:bg-slate-50 inline-flex items-center gap-1.5"><img src="<?php echo $B; ?>/assets/images/youtube.svg" alt="" class="w-5 h-5">YouTube</a>
                 <?php endif; ?>
 
                 <?php if ($isLoggedIn): ?>
@@ -312,7 +312,7 @@ if ($__host === 'derspros.com.tr' || $__host === 'www.derspros.com.tr'):
                                     <a href="<?php echo $B; ?>/koc/bildirim_ayarlari.php" class="block px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-600 font-medium text-xs transition-colors">🔔 Bildirim Ayarları</a>
                                     <a href="<?php echo $B; ?>/koc/odemeler.php" class="block px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-600 font-medium text-xs transition-colors">💰 Ödeme Yönetimi</a>
                                     <a href="<?php echo $B; ?>/koc/mufredat_v2.php" class="block px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-600 font-medium text-xs transition-colors">📝 Müfredat Yükle</a>
-                                    <a href="<?php echo $B; ?>/koc/youtube.php" class="block px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-600 font-medium text-xs transition-colors">📺 YouTube</a>
+                                    <a href="<?php echo $B; ?>/koc/youtube.php" class="flex items-center gap-1 px-3 py-2 rounded-lg hover:bg-slate-50 text-slate-600 font-medium text-xs transition-colors"><img src="<?php echo $B; ?>/assets/images/youtube.svg" alt="" class="w-4 h-4">YouTube</a>
                                     <button type="button" onclick="openFeedbackModal()" class="w-full text-left block px-3 py-2 rounded-lg hover:bg-orange-50 text-orange-600 font-medium text-xs transition-colors">🐛 Hata Bildir</button>
                                     <div class="h-px bg-slate-100 my-1"></div>
                                 <?php endif; ?>
@@ -469,7 +469,7 @@ if ($__host === 'derspros.com.tr' || $__host === 'www.derspros.com.tr'):
                     <span class="text-lg">📝</span> Müfredat Yükle
                 </a>
                 <a href="<?php echo $B; ?>/koc/youtube.php" class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium text-sm transition-colors">
-                    <span class="text-lg">📺</span> YouTube
+                    <img src="<?php echo $B; ?>/assets/images/youtube.svg" alt="" class="w-6 h-6"> YouTube
                 </a>
                 <button type="button" onclick="closeMobileMenu(); setTimeout(openFeedbackModal,200)" class="w-full flex items-center gap-3 p-3 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-600 font-medium text-sm transition-colors">
                     <span class="text-lg">🐛</span> Hata Bildir

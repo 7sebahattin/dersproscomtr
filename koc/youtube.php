@@ -66,7 +66,7 @@ $B = defined('BASE_URL') ? BASE_URL : '';
 
 <div id="yt-app" class="w-full max-w-7xl mx-auto p-4 lg:p-8 min-w-0">
     <div class="mb-4">
-        <h1 class="text-2xl font-bold text-slate-800">📺 YouTube Kütüphanesi</h1>
+        <h1 class="text-2xl font-bold text-slate-800 flex items-center gap-2"><img src="<?= $B ?>/assets/images/youtube.svg" alt="" class="w-8 h-8">YouTube Kütüphanesi</h1>
         <p class="text-sm text-slate-500 mt-1">Ders videolarını konulara ayırıp kütüphaneye ekleyin, öğrencinin ne kadarını izlediğini görün.</p>
     </div>
 
@@ -358,7 +358,7 @@ function renderList() {
         const channels = new Map();
         vs.forEach(v => { const k = v.channel_title || 'Kanal bilinmiyor'; if (!channels.has(k)) channels.set(k, []); channels.get(k).push(v); });
         const body = channels.size > 1
-            ? [...channels].map(([name, cv]) => `<p class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-xs font-bold text-slate-500">📺 ${esc(name)} (${cv.length})</p><ul>${cv.map(videoRow).join('')}</ul>`).join('')
+            ? [...channels].map(([name, cv]) => `<p class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-xs font-bold text-slate-500"><img src="${BASE}/assets/images/youtube.svg" alt="" class="inline w-4 h-4 align-[-3px]"> ${esc(name)} (${cv.length})</p><ul>${cv.map(videoRow).join('')}</ul>`).join('')
             : `<ul>${vs.map(videoRow).join('')}</ul>`;
         const open = lib.open.has(tid) ? lib.open.get(tid) : (openAll || i === 0);
         i++;
@@ -664,7 +664,7 @@ async function startReview(res) {
     if (res.truncated) notices.push(`Liste çok uzun; ilk ${add.rows.length} video alındı.`);
     if (res.hidden > 0) notices.push(`${res.hidden} video gizli ya da silinmiş olduğu için listede yok.`);
     $('rv-head').innerHTML = `<h2 class="text-base font-bold text-slate-800 break-words">${esc(res.title || 'Videolar')}</h2>
-        <p class="text-xs text-slate-500">${res.channel ? '📺 ' + esc(res.channel) + ' · ' : ''}${add.rows.length} video</p>
+        <p class="text-xs text-slate-500">${res.channel ? `<img src="${BASE}/assets/images/youtube.svg" alt="" class="inline w-4 h-4 align-[-3px]"> ` + esc(res.channel) + ' · ' : ''}${add.rows.length} video</p>
         ${notices.map(n => `<p class="text-xs font-semibold text-amber-700 bg-amber-50 rounded-lg px-2 py-1 mt-2">ℹ️ ${esc(n)}</p>`).join('')}`;
     $('rv-cat').value = ''; $('add-review').hidden = false;
     chosenChanged();
@@ -714,7 +714,7 @@ async function openChannel(channel) {
         if (gen !== add.gen) return;
         add.playlists = res.playlists;
         $('add-playlists').innerHTML = `<div class="yt-card p-4">
-            <p class="text-sm font-bold text-slate-800 mb-2 break-words">📺 ${esc(channel.title)} · oynatma listeleri (${res.playlists.length})</p>
+            <p class="text-sm font-bold text-slate-800 mb-2 break-words"><img src="${BASE}/assets/images/youtube.svg" alt="" class="inline w-4 h-4 align-[-3px]"> ${esc(channel.title)} · oynatma listeleri (${res.playlists.length})</p>
             <input id="pl-filter" type="search" class="yt-input mb-2" placeholder="Listelerde ara (ör. TYT Fizik)" aria-label="Listelerde ara">
             <ul id="pl-list" class="max-h-[26rem] overflow-y-auto divide-y divide-slate-100"></ul></div>`;
         renderPlaylists('');
@@ -836,7 +836,8 @@ function strip(bar) {
     return `<div class="yt-strip" role="img" aria-label="Videonun izlenen bölümleri">${parts.map(p => `<i class="c${p[0]}" style="width:${p.length / bar.length * 100}%"></i>`).join('')}</div>`;
 }
 function reportRow(r) {
-    const [label, cls] = STATE[r.state] || STATE.izlenmedi;
+    let [label, cls] = STATE[r.state] || STATE.izlenmedi;
+    if (r.state === 'beyan' && r.yt_opened_at) label = 'Beyan (YouTube\'da açtı)';
     const facts = [];
     if (r.sessions) facts.push(`${r.sessions} oturum`);
     if (r.rewatched_sec > 0) facts.push(`Tekrar: ${dur(r.rewatched_sec)}`);
