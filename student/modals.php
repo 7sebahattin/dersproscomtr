@@ -305,7 +305,10 @@
                 </div>
 
                 <!-- Öğretmene not: isteğe bağlı, öğretmenin görev kartında uyarı olarak görünür -->
-                <div>
+                <!-- Kapalı gelir; öğrenci dokununca açılır (kayıtlı not varsa açık gelir) -->
+                <button type="button" id="statusNoteToggle" onclick="toggleStatusNote(true, true)" aria-expanded="false" aria-controls="statusNoteBox"
+                        class="w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 text-slate-500 text-xs font-black hover:border-[#223488] hover:text-[#223488] transition active:scale-[0.98]">💬 Öğretmenine not ekle</button>
+                <div id="statusNoteBox" class="hidden">
                     <div class="flex items-center justify-between mb-2">
                         <label for="statusStudentNote" class="text-xs font-black text-slate-600">💬 Öğretmenine Not <span class="font-semibold text-slate-400">(isteğe bağlı)</span></label>
                         <span class="text-[10px] font-bold text-slate-400"><span id="statusNoteCount">0</span>/<?php echo STUDENT_NOTE_MAX; ?></span>
@@ -383,6 +386,17 @@ function syncStatusModalUI(){
     document.getElementById('statusProgressPct').innerText = '%' + pct;
 }
 
+function toggleStatusNote(open, focus){
+    const btn = document.getElementById('statusNoteToggle');
+    document.getElementById('statusNoteBox').classList.toggle('hidden', !open);
+    btn.classList.toggle('hidden', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && focus) {
+        const ta = document.getElementById('statusStudentNote');
+        ta.focus({ preventScroll: true });
+        ta.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+}
 function updateStatusNoteCount(){
     document.getElementById('statusNoteCount').innerText = document.getElementById('statusStudentNote').value.length;
 }
