@@ -185,6 +185,19 @@ include '../header.php';
                     </div>
                 </div>
 
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="headingApp">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseApp" aria-expanded="false" aria-controls="collapseApp">
+                            <i class="fas fa-mobile-alt me-3 text-primary"></i> DersPROS'u telefonuma veya bilgisayarıma nasıl indiririm?
+                        </button>
+                    </h2>
+                    <div id="collapseApp" class="accordion-collapse collapse" aria-labelledby="headingApp" data-bs-parent="#accordionFAQ">
+                        <div class="accordion-body">
+                            DersPROS App Store veya Google Play'den değil, doğrudan tarayıcınızdan kurulur. iPhone, iPad, Android ve bilgisayar için adım adım tarif <a href="<?php echo defined('BASE_URL') ? BASE_URL : ''; ?>/uygulama.php" class="fw-bold">Uygulamayı İndir</a> sayfasında.
+                        </div>
+                    </div>
+                </div>
+
             </div>
 
             <div class="contact-redirect">

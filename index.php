@@ -253,4 +253,31 @@ include 'header.php';
     </div>
 </div>
 
+<div id="uygulama" class="dp-install-ui py-16 bg-white">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center">
+            <h2 class="text-3xl font-extrabold text-atla-blue">DersPROS'u Cihazına İndir</h2>
+            <p class="mt-3 max-w-2xl mx-auto text-slate-500">
+                Programın, denemelerin ve bildirimlerin tek dokunuş uzağında olsun. Ücretsizdir, mağazaya girmeden kurulur.
+            </p>
+        </div>
+        <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <?php foreach ([
+                ['iphone',     'fa-brands fa-apple',   'iPhone ve iPad', 'Safari ile ana ekrana ekle'],
+                ['android',    'fa-brands fa-android', 'Android',        'Chrome ile tek dokunuşta yükle'],
+                ['bilgisayar', 'fa-solid fa-desktop',  'Bilgisayar',     'Windows ve Mac için masaüstü uygulaması'],
+            ] as [$pKey, $pIcon, $pName, $pDesc]): ?>
+            <a href="uygulama.php#<?php echo $pKey; ?>" class="flex items-center gap-4 p-5 rounded-2xl border border-slate-200 bg-slate-50 hover:border-[#223488] hover:bg-white transition">
+                <i class="<?php echo $pIcon; ?> text-3xl text-atla-blue w-10 text-center" aria-hidden="true"></i>
+                <span class="flex-1">
+                    <span class="block font-bold text-slate-900"><?php echo $pName; ?></span>
+                    <span class="block text-sm text-slate-500"><?php echo $pDesc; ?></span>
+                </span>
+                <i class="fa-solid fa-chevron-right text-slate-400" aria-hidden="true"></i>
+            </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+
 <?php include 'footer.php'; ?>
