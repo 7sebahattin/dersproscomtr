@@ -757,7 +757,9 @@ window.__VAPID_PUB__ = '<?php echo htmlspecialchars($vapidPublicKey, ENT_QUOTES)
                         });
                     }
                     await saveSubscription(sub);
-                } else if (permission === 'denied') {
+                } else if (Notification.permission === 'denied') {
+                    // Dönen değere bakılmaz: Safari, dokunuşsuz isteğe soru göstermeden 'denied'
+                    // döndürebilir; bu çağrı ise tüm cihazların aboneliğini siler.
                     await notifyPermissionDenied();
                 }
             }, 3000);
