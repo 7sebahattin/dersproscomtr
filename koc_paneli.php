@@ -46,7 +46,16 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] != 'teacher') {
 
 $teacher_id = $_SESSION['user_id'];
 $user_role = 'teacher'; 
-$sid = $_GET['student_id'] ?? null;
+$sid = (int)($_GET['student_id'] ?? 0) ?: null;
+// Yalnızca bu öğretmene bağlı öğrenci seçilebilir. Bu dosyadaki tüm okuma ve yazma
+// işlemleri $sid'e dayanır; bağlı değilse (ya da kontrol yapılamazsa) seçim düşer.
+if ($sid) {
+    try {
+        $own = $pdo->prepare("SELECT 1 FROM coaching_relationships WHERE teacher_id = ? AND student_id = ? LIMIT 1");
+        $own->execute([$teacher_id, $sid]);
+        if (!$own->fetchColumn()) $sid = null;
+    } catch (Throwable $e) { $sid = null; }
+}
 $message = '';
 $error = '';
 
@@ -636,8 +645,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !isset($_POST['ajax'])) {
             $set  = ['amount=?','action_type=?','status=?','custom_subject=?','custom_topic=?','time_note=?'];
             $vals = [$amt, $act, $st, $csub, $ctop, $tn];
             foreach ($optCols as $c => $has) { if ($has) { $set[] = "$c=?"; $vals[] = $optVals[$c]; } }
-            $vals[] = $id;
-            $pdo->prepare("UPDATE schedule_items SET ".implode(', ', $set)." WHERE id=?")->execute($vals);
+            $vals[] = $id; $vals[] = $sid; // sahiplik koşulu WHERE'de
+            $pdo->prepare("UPDATE schedule_items SET ".implode(', ', $set)." WHERE id=? AND student_id=?")->execute($vals);
         } else {
             $cols = ['student_id','date','amount','action_type','status','topic_id','custom_subject','custom_topic','time_note'];
             $vals = [$sid, $date, $amt, $act, $st, $tid, $csub, $ctop, $tn];
@@ -649,8 +658,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !isset($_POST['ajax'])) {
         // Doğrulama hatası varsa yönlendirme yapılmaz, aksi halde $error kaybolur (redirect yeni GET başlatır)
         if (empty($error)) { $should_redirect = true; }
     }
-    if (isset($_POST['delete_schedule'])) { 
-        $pdo->prepare("DELETE FROM schedule_items WHERE id=?")->execute([$_POST['schedule_id']]); 
+    if (isset($_POST['delete_schedule']) && $sid) { 
+        $pdo->prepare("DELETE FROM schedule_items WHERE id=? AND student_id=?")->execute([$_POST['schedule_id'], $sid]); 
         $should_redirect = true;
     }
 
@@ -666,14 +675,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && !isset($_POST['ajax'])) {
         }
         $jdet = json_encode($det, JSON_UNESCAPED_UNICODE); $ftot = !empty($_POST['total_net'])?$_POST['total_net']:$tot;
         if(!empty($_POST['exam_result_id'])) { 
-            $pdo->prepare("UPDATE quiz_results SET exam_name=?, date_taken=?, category=?, total_net=?, details=? WHERE id=?")->execute([$nm, $dt, $cat, $ftot, $jdet, $_POST['exam_result_id']]); 
+            $pdo->prepare("UPDATE quiz_results SET exam_name=?, date_taken=?, category=?, total_net=?, details=? WHERE id=? AND student_id=?")->execute([$nm, $dt, $cat, $ftot, $jdet, $_POST['exam_result_id'], $sid]); 
         } else { 
             $pdo->prepare("INSERT INTO quiz_results (student_id, exam_name, date_taken, category, total_net, details) VALUES (?, ?, ?, ?, ?, ?)")->execute([$sid, $nm, $dt, $cat, $ftot, $jdet]); 
         }
         $should_redirect = true;
     }
-    if (isset($_POST['delete_exam'])) { 
-        $pdo->prepare("DELETE FROM quiz_results WHERE id=?")->execute([$_POST['delete_exam_id']]); 
+    if (isset($_POST['delete_exam']) && $sid) { 
+        $pdo->prepare("DELETE FROM quiz_results WHERE id=? AND student_id=?")->execute([$_POST['delete_exam_id'], $sid]); 
         $should_redirect = true;
     }
 
