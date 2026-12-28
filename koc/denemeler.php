@@ -79,8 +79,8 @@
                         $btnClass = ($cat === $default_category) ? 'bg-slate-800 text-white ring-2 ring-slate-300' : 'bg-slate-100 text-slate-600 hover:bg-slate-200';
                     ?>
                     <button type="button" 
-                            onclick="switchChartCategory('<?php echo $cat; ?>')" 
-                            id="btn-cat-<?php echo $cat; ?>"
+                            onclick="switchChartCategory(<?php echo htmlspecialchars(json_encode((string)$cat), ENT_QUOTES); ?>)" 
+                            id="btn-cat-<?php echo htmlspecialchars($cat, ENT_QUOTES); ?>"
                             class="px-4 py-1.5 rounded-lg text-xs font-bold transition-all transform active:scale-95 <?php echo $btnClass; ?>">
                         <?php echo htmlspecialchars($cat); ?>
                     </button>
@@ -122,7 +122,7 @@
                                         (($exam['category'] == 'AYT') ? 'bg-pink-50 text-pink-700 border-pink-100' : 
                                         (($exam['category'] == 'LGS') ? 'bg-orange-50 text-orange-700 border-orange-100' : 'bg-gray-50 text-gray-700 border-gray-100'));
                         ?>
-                        <tr class="hover:bg-slate-50 transition exam-list-item" data-category="<?php echo $exam['category']; ?>">
+                        <tr class="hover:bg-slate-50 transition exam-list-item" data-category="<?php echo htmlspecialchars($exam['category'] ?? ''); ?>">
                             <td class="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">
                                 <?php echo formatDateTR($exam['date_taken']); ?>
                             </td>
@@ -165,7 +165,7 @@
                     $cat_color = ($exam['category'] == 'TYT') ? 'bg-indigo-50 text-indigo-600' : 
                                 (($exam['category'] == 'AYT') ? 'bg-pink-50 text-pink-600' : 'bg-gray-50 text-gray-600');
                 ?>
-                <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 relative exam-list-item" data-category="<?php echo $exam['category']; ?>">
+                <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 relative exam-list-item" data-category="<?php echo htmlspecialchars($exam['category'] ?? ''); ?>">
                     <div class="flex justify-between items-start mb-3">
                         <div>
                             <span class="<?php echo $cat_color; ?> text-[10px] font-black px-2 py-0.5 rounded mb-1 inline-block">
@@ -279,7 +279,7 @@
         const ctx = document.getElementById('netGelisimChart');
         if (ctx) {
             // Varsayılan kategoriyi yükle
-            const defaultCat = '<?php echo $default_category; ?>';
+            const defaultCat = <?php echo json_encode((string)$default_category, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
             if(defaultCat && masterData[defaultCat]) {
                 switchChartCategory(defaultCat); // renderChart yerine switchChartCategory çağırdım ki stats da yüklensin
             }
