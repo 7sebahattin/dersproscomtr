@@ -18,6 +18,7 @@
  */
 
 require_once __DIR__ . '/app_settings_lib.php';
+require_once __DIR__ . '/task_extras_lib.php';
 
 function suggest_ensure_schema(PDO $pdo): void
 {
@@ -188,7 +189,8 @@ function suggest_decide(PDO $pdo, int $teacherId, int $suggestionId, bool $appro
 
     $cols = ['student_id','date','amount','action_type','status','topic_id','custom_subject','custom_topic','item_order'];
     $vals = [(int)$s['student_id'], $date, $amount, $s['action_type'], 'bekliyor', null,
-             (string)($s['custom_subject'] ?? ''), (string)($s['custom_topic'] ?? ''), 0];
+             (string)($s['custom_subject'] ?? ''), (string)($s['custom_topic'] ?? ''),
+             schedule_next_order($pdo, (int)$s['student_id'], $date)]; // günün sonuna
     if ($hasEdu) { $cols[] = 'edu_topic_id'; $vals[] = $s['edu_topic_id'] ? (int)$s['edu_topic_id'] : null; }
 
     $pdo->beginTransaction();

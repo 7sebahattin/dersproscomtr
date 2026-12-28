@@ -17,6 +17,10 @@ try {
     }
 } catch (Throwable $e) { /* şema hazır değilse sayfa eski alanlarla çalışmaya devam eder */ }
 
+// Gün içi sıralama kolonu (item_order) garanti (idempotent)
+require_once __DIR__ . '/task_extras_lib.php';
+task_extras_ensure_schema($pdo);
+
 // 1. GÜVENLİK KONTROLÜ
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] != 'parent') {
     echo "<script>window.location.href='index.php';</script>";
@@ -77,6 +81,7 @@ if ($sid) {
             LEFT JOIN coaching_topics t ON si.topic_id = t.id
             LEFT JOIN coaching_subjects s ON t.subject_id = s.id
             WHERE si.student_id = ? AND si.date BETWEEN ? AND ?
+            ORDER BY si.date ASC, si.item_order ASC, si.id ASC
         ");
         $sc->execute([$sid, $week_dates[0], $week_dates[6]]); 
         $raw_items = $sc->fetchAll(PDO::FETCH_ASSOC);

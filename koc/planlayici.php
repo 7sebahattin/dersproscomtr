@@ -41,6 +41,14 @@ foreach (($raw_items ?? []) as $it) {
         'category'       => (string)$category,
         'subject'        => (string)(($it['edu_subject_name'] ?? '') ?: (!empty($it['topic_name']) ? ($it['subject_name'] ?? '') : ($it['custom_subject'] ?? ''))),
         'topic'          => (string)(($it['edu_topic_name'] ?? '') ?: (!empty($it['topic_name']) ? ($it['topic_name'] ?? '') : ($it['custom_topic'] ?? ''))),
+        'item_order'     => (int)($it['item_order'] ?? 0),
+        // Öğrencinin girdikleri — yalnız gösterim (Haftayı Kaydet bunları yazmaz)
+        'target_amount'        => $it['target_amount'] ?? null,
+        'correct_count'        => $it['correct_count'] ?? null,
+        'wrong_count'          => $it['wrong_count'] ?? null,
+        'student_note'         => (string)($it['student_note'] ?? ''),
+        'student_note_at'      => $it['student_note_at'] ?? null,
+        'student_note_read_at' => $it['student_note_read_at'] ?? null,
     ];
 }
 ?>
@@ -51,6 +59,13 @@ foreach (($raw_items ?? []) as $it) {
 #plannerStudio .ps-board-scroll::-webkit-scrollbar-track{ background:#e2e8f0; border-radius:999px; }
 #plannerStudio .ps-board-scroll::-webkit-scrollbar-thumb{ background:#223488; border-radius:999px; border:3px solid #e2e8f0; }
 #plannerStudio .ps-board-scroll::-webkit-scrollbar-thumb:hover{ background:#314595; }
+/* Sürüklerken bırakma yerini gösteren çizgi (yerleşimi oynatmaz) */
+#plannerStudio .ps-card, #plannerStudio .ps-drop{ position:relative; }
+#plannerStudio .ps-ins-before::before, #plannerStudio .ps-ins-after::after, #plannerStudio .ps-ins-empty::before{
+    content:''; position:absolute; left:0; right:0; height:4px; border-radius:999px; background:#ec9731; box-shadow:0 0 0 1px #fff; pointer-events:none; z-index:5; }
+#plannerStudio .ps-ins-before::before{ top:-6px; }
+#plannerStudio .ps-ins-after::after{ bottom:-6px; }
+#plannerStudio .ps-ins-empty::before{ top:6px; left:6px; right:6px; }
 </style>
 <!-- Masaüstünde üst-barın altına sabitlenen gömülü panel (görünürlük tamamen JS
      style.display ile kontrol edilir; hidden/lg:flex çakışmasından kaçınmak için).
@@ -186,7 +201,7 @@ foreach (($raw_items ?? []) as $it) {
     var API = '/ajax/education_api.php';
     var SID = <?php echo (int)$sid; ?>;
     var WEEK = <?php echo json_encode(array_values($week_dates)); ?>;
-    var EXISTING = <?php echo json_encode($psItems, JSON_UNESCAPED_UNICODE); ?>;
+    var EXISTING = <?php echo json_encode($psItems, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     // Diğer öğrenciler ("başka öğrencilere uygula" için; mevcut öğrenci hariç)
     var PS_STUDENTS = <?php
         $psOthers = [];
@@ -251,7 +266,7 @@ foreach (($raw_items ?? []) as $it) {
     if (!studio) return;
 
     // ── Durum ──
-    var cards = [];        // {uid,id,date,category,subject,topic,edu_topic_id,custom_subject,custom_topic,resource_id,resource_title,resource_type,action_type,amount,time_note,task_note,status,deleted}
+    var cards = [];        // {uid,id,date,category,subject,topic,edu_topic_id,custom_subject,custom_topic,resource_id,resource_title,resource_type,action_type,amount,time_note,task_note,status,item_order,deleted}
     var original = {};     // id -> ilk sunucu hali (diff için)
     var pills = [];        // manuel haplar (oturumluk)
     var uidSeq = 1;
@@ -371,14 +386,78 @@ foreach (($raw_items ?? []) as $it) {
                     var c = cards.find(function(x){ return x.id == id; });
                     if (c) c.deleted = true;
                 });
+                // item_order'sız eski taslaklar: güne eklenen/taşınan kart günün sonuna
+                Object.keys(d.mods||{}).forEach(function(id){
+                    var c = cards.find(function(x){ return x.id == id; });
+                    if (c && d.mods[id].date !== undefined && d.mods[id].item_order === undefined) c.item_order = nextOrder(c.date, c);
+                });
+                cards.forEach(function(c){ if (c.item_order == null) c.item_order = nextOrder(c.date, c); });
             }
         } catch(e){}
         syncPresetUI();
         renderBoard();
     }
 
+    // ── Gün içi sıralama ──
+    // Sunucuyla aynı kural: item_order, sonra id. Yeni kartlar (id yok) kayıtta daha
+    // büyük id alacağı için eşitlikte sona, kendi aralarında eklenme sırasına göre dizilir.
+    function dayCards(date){
+        return cards.filter(function(c){ return c.date === date; }).sort(function(a, b){
+            return (a.item_order - b.item_order) ||
+                   ((a.id && b.id) ? a.id - b.id : (a.id ? -1 : (b.id ? 1 : cards.indexOf(a) - cards.indexOf(b))));
+        });
+    }
+    function isLive(c){ return !c.deleted; }
+    // Haftanın silinmemiş kartları, ekranda göründüğü sırayla
+    function liveSorted(){
+        return WEEK.reduce(function(all, d){ return all.concat(dayCards(d).filter(isLive)); }, []);
+    }
+    // Günün sonu — diğer kartlara dokunmaz (sadece ekleme yapmak onları "değişmiş" saymasın)
+    function nextOrder(date, except){
+        return cards.reduce(function(m, c){
+            return (c !== except && c.date === date && c.item_order != null) ? Math.max(m, Math.floor(c.item_order)) : m;
+        }, 0) + 1;
+    }
+    // Silinmemişler 1..n; silinmiş (geri alınabilir) kart araya buçuklu değerle oturur, sıra numarası tüketmez
+    function renumber(seq){
+        var k = 0;
+        seq.forEach(function(c){ c.item_order = c.deleted ? k + 0.5 : ++k; });
+    }
+    // Kartı güne yerleştirir: beforeUid'in önüne, boşsa günün sonuna. Kart listede yoksa ekler.
+    function placeCard(c, date, beforeUid){
+        if (beforeUid === c.uid) return;
+        var same = cards.indexOf(c) !== -1 && c.date === date;
+        var seq  = dayCards(date).filter(function(x){ return x !== c; });
+        var live = seq.filter(isLive);
+        var before = beforeUid ? live.find(function(x){ return x.uid === beforeUid; }) : null;
+        if (same && dayCards(date).filter(isLive).indexOf(c) === (before ? live.indexOf(before) : live.length)) return; // yeri değişmedi
+        if (cards.indexOf(c) === -1) cards.push(c);
+        c.date = date;
+        if (!same && !before) { c.item_order = nextOrder(date, c); return; }
+        seq.splice(before ? seq.indexOf(before) : seq.length, 0, c);
+        renumber(seq);
+    }
+    function moveCard(c, dir){
+        var live = dayCards(c.date).filter(isLive), i = live.indexOf(c);
+        if (i < 0 || !live[i + dir]) return;
+        var before = dir < 0 ? live[i - 1] : live[i + 2];
+        placeCard(c, c.date, before ? before.uid : null);
+        renderBoard();
+    }
+    // Geri alınan kart: silinmişken gün yeniden sıralandıysa göründüğü yere tam sıra numarasıyla girer
+    function undoDelete(c){
+        c.deleted = false;
+        var day = dayCards(c.date);
+        var stale = c.item_order % 1 !== 0 || day.some(function(x){
+            if (x === c || x.deleted) return false;
+            return x.id ? x.item_order !== original[x.id].item_order : x.item_order === c.item_order;
+        });
+        if (stale) renumber(day);
+        renderBoard();
+    }
+
     // ── Diff & taslak ──
-    var FIELDS = ['date','amount','action_type','time_note','task_note'];
+    var FIELDS = ['date','amount','action_type','time_note','task_note']; // "DEĞİŞTİ" rozeti yalnız bunlara bakar
     function diff(){
         var news = [], mods = {}, dels = [];
         cards.forEach(function(c){
@@ -387,6 +466,8 @@ foreach (($raw_items ?? []) as $it) {
             var o = original[c.id]; if (!o) return;
             var ch = {};
             FIELDS.forEach(function(f){ if (String(c[f]??'') !== String(o[f]??'')) ch[f] = c[f]; });
+            // Gün değiştiyse sıra her zaman yazılır (eski günündeki numarayla tesadüfen aynı olabilir)
+            if (ch.date !== undefined || c.item_order !== o.item_order) ch.item_order = c.item_order;
             if (Object.keys(ch).length) mods[c.id] = ch;
         });
         return { news:news, mods:mods, dels:dels };
@@ -395,19 +476,23 @@ foreach (($raw_items ?? []) as $it) {
     function saveDraft(){
         clearTimeout(draftTimer);
         setStatus('⏳ Kaydediliyor…', 'bg-white/10');
-        draftTimer = setTimeout(function(){
-            var d = diff();
-            var n = d.news.length + Object.keys(d.mods).length + d.dels.length;
-            try {
-                if (n) localStorage.setItem(DRAFT_KEY, JSON.stringify({ v:1, ts:Date.now(),
-                    news: d.news.map(function(c){ var x = Object.assign({}, c); delete x.uid; delete x.id; delete x.deleted; delete x.status; return x; }),
-                    mods: d.mods, dels: d.dels }));
-                else localStorage.removeItem(DRAFT_KEY);
-                setStatus(navigator.onLine === false ? '⚠ Çevrimdışı — taslak yerelde güvende' : '✓ Taslak kaydedildi', 'bg-white/10');
-            } catch(e){ setStatus('⚠ Taslak yazılamadı', 'bg-red-500/30'); }
-            updateSaveBtn(n);
-        }, 250);
+        draftTimer = setTimeout(writeDraft, 250);
     }
+    function writeDraft(){
+        draftTimer = null;
+        var d = diff();
+        var n = d.news.length + Object.keys(d.mods).length + d.dels.length;
+        try {
+            if (n) localStorage.setItem(DRAFT_KEY, JSON.stringify({ v:1, ts:Date.now(),
+                news: d.news.map(function(c){ var x = Object.assign({}, c); delete x.uid; delete x.id; delete x.deleted; delete x.status; return x; }),
+                mods: d.mods, dels: d.dels }));
+            else localStorage.removeItem(DRAFT_KEY);
+            setStatus(navigator.onLine === false ? '⚠ Çevrimdışı — taslak yerelde güvende' : '✓ Taslak kaydedildi', 'bg-white/10');
+        } catch(e){ setStatus('⚠ Taslak yazılamadı', 'bg-red-500/30'); }
+        updateSaveBtn(n);
+    }
+    // Bekleyen taslak yazımını hemen tamamla (sayfa yenilenmeden önce çağrılır)
+    window.psFlushDraft = function(){ if (draftTimer) { clearTimeout(draftTimer); writeDraft(); } };
     function setStatus(txt, cls){
         var el = document.getElementById('psDraftStatus');
         if (!el) return;
@@ -441,15 +526,15 @@ foreach (($raw_items ?? []) as $it) {
         document.querySelectorAll('#plannerStudio .ps-drop').forEach(function(zone){
             var date = zone.dataset.date;
             zone.innerHTML = '';
-            var dayCards = cards.filter(function(c){ return c.date === date; });
-            dayCards.forEach(function(c){ zone.appendChild(cardEl(c)); });
+            var list = dayCards(date), live = list.filter(isLive);
+            list.forEach(function(c){ zone.appendChild(cardEl(c, c === live[0], c === live[live.length-1])); });
             var col = zone.closest('.ps-col');
-            col.querySelector('.ps-col-count').textContent = dayCards.filter(function(c){ return !c.deleted; }).length;
+            col.querySelector('.ps-col-count').textContent = live.length;
         });
         saveDraft();
     }
 
-    function cardEl(c){
+    function cardEl(c, isFirst, isLast){
         var el = document.createElement('div');
         el.dataset.uid = c.uid;
         if (c.deleted) {
@@ -457,22 +542,27 @@ foreach (($raw_items ?? []) as $it) {
             el.innerHTML = '<div class="flex items-center justify-between gap-1">' +
                 '<span class="text-[10px] font-bold text-red-400 line-through truncate">' + esc((c.subject||'') + ' › ' + (c.topic||'')) + '</span>' +
                 '<button type="button" class="ps-undo text-[9px] font-black text-red-500 hover:text-red-700 whitespace-nowrap">↩ Geri Al</button></div>';
-            el.querySelector('.ps-undo').addEventListener('click', function(ev){ ev.stopPropagation(); c.deleted = false; renderBoard(); });
+            el.querySelector('.ps-undo').addEventListener('click', function(ev){ ev.stopPropagation(); undoDelete(c); });
             return el;
         }
         var isNew = !c.id;
         var o = c.id ? original[c.id] : null;
         var isMod = o && FIELDS.some(function(f){ return String(c[f]??'') !== String(o[f]??''); });
+        var hasNote = !!(c.student_note || '').trim();
+        var noteUnread = hasNote && !c.student_note_read_at;
         var sm = STATUS_META[c.status] || STATUS_META.bekliyor;
         var actMeta = { soru:['Soru','bg-[#223488]'], konu:['Dakika','bg-[#ec9731]'], video:['Video','bg-red-600'] };
         var am = actMeta[c.action_type] || actMeta.soru;
         el.className = 'ps-card group rounded-lg border-l-4 border p-2 shadow-sm cursor-pointer transition hover:shadow-md ' + sm[1] +
-                       (isNew ? ' ring-2 ring-indigo-200' : (isMod ? ' ring-2 ring-amber-200' : ''));
+                       (isNew ? ' ring-2 ring-indigo-200' : (isMod ? ' ring-2 ring-amber-200' : '')) +
+                       (noteUnread ? ' stu-note-ring' : '');
         el.draggable = true;
         el.innerHTML =
             '<div class="flex items-center justify-between gap-1 mb-0.5">' +
-                '<span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded ' + (c.resource_title ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-[#223488] text-white') + ' truncate max-w-[110px]">' + esc(c.resource_title || c.category || 'Diğer') + '</span>' +
+                '<span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded ' + (c.resource_title ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-[#223488] text-white') + ' truncate min-w-0 max-w-[110px]">' + esc(c.resource_title || c.category || 'Diğer') + '</span>' +
                 '<span class="flex items-center gap-1 shrink-0">' +
+                    '<button type="button" class="ps-up text-[9px] leading-none px-0.5 py-0.5 rounded text-[#223488] hover:bg-indigo-100 disabled:opacity-20 disabled:cursor-default transition" title="Yukarı taşı" aria-label="Yukarı taşı"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
+                    '<button type="button" class="ps-down text-[9px] leading-none px-0.5 py-0.5 rounded text-[#223488] hover:bg-indigo-100 disabled:opacity-20 disabled:cursor-default transition" title="Aşağı taşı" aria-label="Aşağı taşı"' + (isLast ? ' disabled' : '') + '>▼</button>' +
                     (isNew ? '<span class="text-[7px] font-black text-indigo-500 bg-indigo-50 rounded px-1 py-0.5">YENİ</span>' : (isMod ? '<span class="text-[7px] font-black text-amber-600 bg-amber-50 rounded px-1 py-0.5">DEĞİŞTİ</span>' : '')) +
                     (c.id
                         ? '<button type="button" class="ps-status-btn text-[13px] leading-none hover:scale-125 transition" title="Durumu/görevi eski pencerede düzenle">' + sm[0] + '</button>'
@@ -488,12 +578,18 @@ foreach (($raw_items ?? []) as $it) {
                 // Kapalıyken sağ altta "tıklayınca açılır" ipucu
                 (openEditor === c.uid ? '' : '<span class="ml-auto text-[13px] leading-none text-slate-400 group-hover:text-[#223488] transition select-none" title="Düzenlemek için karta tıkla">▾</span>') +
             '</div>' +
+            (hasNote ? '<button type="button" class="stu-note-btn mt-1.5 py-1 text-[9px]' + (noteUnread ? ' is-unread' : '') + '">💬 ÖĞRENCİ NOTU</button>' : '') +
             (openEditor === c.uid ? editorHtml(c) : '');
-        // Sürükleme (gün değiştirme)
+        el.querySelector('.ps-up').addEventListener('click', function(ev){ ev.stopPropagation(); moveCard(c, -1); });
+        el.querySelector('.ps-down').addEventListener('click', function(ev){ ev.stopPropagation(); moveCard(c, 1); });
+        var noteBtn = el.querySelector('.stu-note-btn');
+        if (noteBtn) noteBtn.addEventListener('click', function(ev){ ev.stopPropagation(); window.openStudentNote(original[c.id]); });
+        // Sürükleme (gün/sıra değiştirme)
         el.addEventListener('dragstart', function(ev){
             ev.dataTransfer.setData('text/ps-card', c.uid);
             ev.dataTransfer.effectAllowed = 'copyMove';
         });
+        el.addEventListener('dragend', clearInsertMark);
         // ⏳ durum ikonu → ESKİ düzenleme penceresi (durum/görev; öğrenci tarafındaki
         // gibi). Yalnızca kayıtlı kartlarda; kartın gövdesine tıklama yerinde
         // düzenleyiciyi açmaya devam eder (o davranış bilerek korundu).
@@ -557,19 +653,45 @@ foreach (($raw_items ?? []) as $it) {
 
     // ── Gün sütunlarına bırakma (konu → yeni kart, kart → gün değişimi/Ctrl+kopyalama) ──
     // Ana program sayfasıyla (koc/scripts.php Sortable clone) aynı davranış:
-    // Ctrl basılıyken bırakılırsa kart KOPYALANIR, değilse taşınır.
+    // Ctrl basılıyken bırakılırsa kart KOPYALANIR, değilse taşınır. Kart, turuncu
+    // çizginin gösterdiği sıraya girer; kartların altındaki boşluk = günün sonu.
+    function dropTarget(zone, y){ // imlecin altında kalan ilk kart (yoksa null)
+        return Array.prototype.find.call(zone.querySelectorAll('.ps-card'), function(el){
+            var r = el.getBoundingClientRect();
+            return y < r.top + r.height / 2;
+        }) || null;
+    }
+    function clearInsertMark(){
+        document.querySelectorAll('#plannerStudio .ps-ins-before, #plannerStudio .ps-ins-after, #plannerStudio .ps-ins-empty').forEach(function(el){
+            el.classList.remove('ps-ins-before', 'ps-ins-after', 'ps-ins-empty');
+        });
+    }
+    function showInsertMark(zone, y){
+        clearInsertMark();
+        var before = dropTarget(zone, y), all = zone.querySelectorAll('.ps-card');
+        if (before) before.classList.add('ps-ins-before');
+        else if (all.length) all[all.length-1].classList.add('ps-ins-after');
+        else zone.classList.add('ps-ins-empty');
+    }
     document.querySelectorAll('#plannerStudio .ps-drop').forEach(function(zone){
         zone.addEventListener('dragover', function(ev){
             var t = ev.dataTransfer.types;
             if (t.indexOf('text/ps-topic') !== -1 || t.indexOf('text/ps-card') !== -1) {
                 ev.preventDefault();
                 zone.classList.add('bg-indigo-50');
+                showInsertMark(zone, ev.clientY);
                 if (t.indexOf('text/ps-card') !== -1) ev.dataTransfer.dropEffect = ev.ctrlKey ? 'copy' : 'move';
             }
         });
-        zone.addEventListener('dragleave', function(){ zone.classList.remove('bg-indigo-50'); });
+        zone.addEventListener('dragleave', function(ev){
+            zone.classList.remove('bg-indigo-50');
+            if (!zone.contains(ev.relatedTarget)) clearInsertMark();
+        });
         zone.addEventListener('drop', function(ev){
             zone.classList.remove('bg-indigo-50');
+            clearInsertMark();
+            var target = dropTarget(zone, ev.clientY);
+            var beforeUid = target ? target.dataset.uid : null;
             var cardUid = ev.dataTransfer.getData('text/ps-card');
             if (cardUid) {
                 ev.preventDefault();
@@ -578,10 +700,11 @@ foreach (($raw_items ?? []) as $it) {
                     if (ev.ctrlKey) {
                         var copy = JSON.parse(JSON.stringify(c));
                         copy.uid = 'n'+(uidSeq++); copy.id = null; copy.status = 'bekliyor'; copy.deleted = false;
-                        copy.date = zone.dataset.date;
-                        cards.push(copy);
+                        // Öğrencinin girdikleri kopyaya taşınmaz
+                        ['target_amount','correct_count','wrong_count','student_note','student_note_at','student_note_read_at'].forEach(function(k){ delete copy[k]; });
+                        placeCard(copy, zone.dataset.date, beforeUid);
                     } else {
-                        c.date = zone.dataset.date;
+                        placeCard(c, zone.dataset.date, beforeUid);
                     }
                     renderBoard();
                 }
@@ -592,7 +715,7 @@ foreach (($raw_items ?? []) as $it) {
             ev.preventDefault();
             var p; try { p = JSON.parse(raw); } catch(e){ return; }
             var isVideo = (p.resource_type === 'video' && p.resource_id);
-            cards.push({
+            placeCard({
                 uid: 'n'+(uidSeq++), id: null, date: zone.dataset.date,
                 category: p.category || (p.edu_topic_id ? '' : 'Diğer'),
                 subject: p.subject || '', topic: p.topic || '',
@@ -604,7 +727,7 @@ foreach (($raw_items ?? []) as $it) {
                 amount: isVideo ? 1 : preset.amount,
                 time_note: preset.time_note || '', task_note: preset.task_note || '',
                 status: 'bekliyor', deleted: false
-            });
+            }, zone.dataset.date, beforeUid);
             // Sepetten sürüklendiyse konu sepetten düşer (planlama kuyruğu mantığı)
             if (p.fromBasket && p.edu_topic_id) window.psBasketRemove(p.edu_topic_id);
             // Zaman/Not yalnızca BU kart için kullanılsın — peş peşe sürüklemede
@@ -848,10 +971,13 @@ foreach (($raw_items ?? []) as $it) {
         var btn = document.getElementById('psSaveBtn');
         btn.disabled = true; var old = btn.innerHTML; btn.innerHTML = '⏳ Kaydediliyor...';
         var ops = {
-            create: d.news.map(function(c){ return { date:c.date, amount:c.amount, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, resource_title:c.resource_title }; }),
+            create: d.news.map(function(c){ return { date:c.date, amount:c.amount, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, resource_title:c.resource_title, item_order:c.item_order }; }),
             update: Object.keys(d.mods).map(function(id){
-                var c = cards.find(function(x){ return x.id == id; });
-                return { id: parseInt(id,10), date:c.date, amount:c.amount, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, resource_title:c.resource_title };
+                var c = cards.find(function(x){ return x.id == id; }), ch = d.mods[id];
+                // Yalnız gün/sıra değiştiyse konum gönderilir: öğrencinin bu arada girdikleri ezilmez
+                if (Object.keys(ch).every(function(f){ return f === 'date' || f === 'item_order'; }))
+                    return { id: parseInt(id,10), date:c.date, item_order:ch.item_order };
+                return { id: parseInt(id,10), date:c.date, amount:ch.amount, item_order:ch.item_order, action_type:c.action_type, time_note:c.time_note, task_note:c.task_note, edu_topic_id:c.edu_topic_id, custom_subject:c.custom_subject, custom_topic:c.custom_topic, resource_id:c.resource_id, resource_title:c.resource_title };
             }),
             delete: d.dels
         };
@@ -864,6 +990,7 @@ foreach (($raw_items ?? []) as $it) {
         .then(function(t){
             var j; try { j = JSON.parse(t); } catch(e){ throw new Error('Sunucu yanıtı okunamadı — bağlantıyı kontrol edin (taslağın yerelde güvende).'); }
             if (!j.ok) throw new Error(j.error || 'Kaydedilemedi');
+            clearTimeout(draftTimer); draftTimer = null;
             localStorage.removeItem(DRAFT_KEY);
             btn.innerHTML = '✅ Kaydedildi (' + (j.created + j.updated + j.deleted) + ')';
             // Reload sonrası masaüstünde stüdyo Program sekmesinde otomatik açılır.
@@ -893,7 +1020,7 @@ foreach (($raw_items ?? []) as $it) {
         (items || []).forEach(function(it){
             var off = parseInt(it.day_offset, 10);
             if (!(off >= 0 && off < WEEK.length)) return;
-            cards.push({
+            placeCard({
                 uid: 'n'+(uidSeq++), id: null, date: WEEK[off],
                 category: it.category || 'Diğer', subject: it.subject || '', topic: it.topic || '',
                 edu_topic_id: it.edu_topic_id || null,
@@ -902,7 +1029,7 @@ foreach (($raw_items ?? []) as $it) {
                 action_type: it.action_type || 'soru', amount: parseInt(it.amount, 10) || 1,
                 time_note: it.time_note || '', task_note: it.task_note || '',
                 status: 'bekliyor', deleted: false
-            });
+            }, WEEK[off], null);
             n++;
         });
         if (n) renderBoard();
@@ -926,7 +1053,7 @@ foreach (($raw_items ?? []) as $it) {
     // 💾 Bu haftayı şablon olarak kaydet
     window.psToolSaveTemplate = function(){
         closeToolsMenu();
-        var live = cards.filter(function(c){ return !c.deleted; });
+        var live = liveSorted();
         if (!live.length) { alert('Bu hafta boş — şablona kaydedilecek görev yok.'); return; }
         var name = prompt('Şablon adı:', 'Haftalık Plan');
         if (!name || !name.trim()) return;
@@ -982,7 +1109,7 @@ foreach (($raw_items ?? []) as $it) {
     // 👥 Bu haftayı başka öğrencilere uygula
     window.psToolMultiApply = function(){
         closeToolsMenu();
-        var live = cards.filter(function(c){ return !c.deleted; });
+        var live = liveSorted();
         if (!live.length) { alert('Bu hafta boş — uygulanacak görev yok.'); return; }
         if (!PS_STUDENTS.length) { alert('Uygulanacak başka öğrenci yok.'); return; }
         document.getElementById('psMultiCount').textContent = live.length;
@@ -1026,7 +1153,7 @@ foreach (($raw_items ?? []) as $it) {
     window.psMultiConfirm = function(){
         var picked = Array.prototype.slice.call(document.querySelectorAll('.ps-multi-stu:checked')).map(function(el){ return parseInt(el.value, 10); });
         if (!picked.length) { alert('En az bir öğrenci seç.'); return; }
-        var live = cards.filter(function(c){ return !c.deleted; });
+        var live = liveSorted();
         var items = live.map(function(c){
             return { date: c.date, action_type: c.action_type, amount: c.amount,
                 edu_topic_id: c.edu_topic_id, custom_subject: c.custom_subject || c.subject, custom_topic: c.custom_topic || c.topic,
@@ -1043,6 +1170,14 @@ foreach (($raw_items ?? []) as $it) {
             alert('✅ ' + j.students + ' öğrenciye ' + j.created + ' görev eklendi.' + (j.skipped ? ' (' + j.skipped + ' geçersiz kalem atlandı)' : ''));
         }).catch(function(){ btn.disabled = false; btn.textContent = 'Uygula'; alert('Bağlantı hatası.'); });
     };
+
+    // Not okununca (koc/ogrenci_notu.php) kart rozeti sakinleşir
+    document.addEventListener('studentNoteRead', function(ev){
+        var id = ev.detail.id;
+        cards.forEach(function(c){ if (c.id == id) Object.assign(c, ev.detail.note); });
+        if (original[id]) Object.assign(original[id], ev.detail.note);
+        if (built) renderBoard();
+    });
 
     // Çevrimiçi/çevrimdışı durum yansıması
     window.addEventListener('offline', function(){ setStatus('⚠ Çevrimdışı — taslak yerelde güvende', 'bg-amber-500/40'); });

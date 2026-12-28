@@ -20,6 +20,10 @@ try {
     }
 } catch (Throwable $e) { /* şema hazır değilse sayfa eski alanlarla çalışmaya devam eder */ }
 
+// Gün içi sıralama kolonu (item_order) garanti (idempotent)
+require_once __DIR__ . '/task_extras_lib.php';
+task_extras_ensure_schema($pdo);
+
 $student_id = $_SESSION['user_id'];
 $sid = $student_id;
 $student_name = $_SESSION['first_name'] ?? 'Öğrenci';
@@ -390,7 +394,7 @@ $today_date = date('Y-m-d');
 
 try {
     $today = date('Y-m-d');
-    $stmt = $pdo->prepare("SELECT si.*, t.name as topic_name, s.name as subject_name, s.category as subject_category, et.topic_name AS edu_topic_name, es.lesson_name AS edu_subject_name, ec.name AS edu_category_name FROM schedule_items si LEFT JOIN education_topics et ON si.edu_topic_id = et.id LEFT JOIN education_subjects es ON et.subject_id = es.id LEFT JOIN education_categories ec ON es.category_id = ec.id LEFT JOIN coaching_topics t ON si.topic_id = t.id LEFT JOIN coaching_subjects s ON t.subject_id = s.id WHERE si.student_id = ? AND si.date = ?");
+    $stmt = $pdo->prepare("SELECT si.*, t.name as topic_name, s.name as subject_name, s.category as subject_category, et.topic_name AS edu_topic_name, es.lesson_name AS edu_subject_name, ec.name AS edu_category_name FROM schedule_items si LEFT JOIN education_topics et ON si.edu_topic_id = et.id LEFT JOIN education_subjects es ON et.subject_id = es.id LEFT JOIN education_categories ec ON es.category_id = ec.id LEFT JOIN coaching_topics t ON si.topic_id = t.id LEFT JOIN coaching_subjects s ON t.subject_id = s.id WHERE si.student_id = ? AND si.date = ? ORDER BY si.date ASC, si.item_order ASC, si.id ASC");
     $stmt->execute([$student_id, $today]);
     $todays_tasks = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $dash_total_tasks = count($todays_tasks); 
@@ -437,7 +441,7 @@ try {
 
 // PROGRAM VERİSİ
 $schedule_items = []; 
-$sc = $pdo->prepare("SELECT si.*, t.name as topic_name, s.name as subject_name, s.category as subject_category, et.topic_name AS edu_topic_name, es.lesson_name AS edu_subject_name, ec.name AS edu_category_name FROM schedule_items si LEFT JOIN education_topics et ON si.edu_topic_id = et.id LEFT JOIN education_subjects es ON et.subject_id = es.id LEFT JOIN education_categories ec ON es.category_id = ec.id LEFT JOIN coaching_topics t ON si.topic_id = t.id LEFT JOIN coaching_subjects s ON t.subject_id = s.id WHERE si.student_id = ? AND si.date BETWEEN ? AND ?");
+$sc = $pdo->prepare("SELECT si.*, t.name as topic_name, s.name as subject_name, s.category as subject_category, et.topic_name AS edu_topic_name, es.lesson_name AS edu_subject_name, ec.name AS edu_category_name FROM schedule_items si LEFT JOIN education_topics et ON si.edu_topic_id = et.id LEFT JOIN education_subjects es ON et.subject_id = es.id LEFT JOIN education_categories ec ON es.category_id = ec.id LEFT JOIN coaching_topics t ON si.topic_id = t.id LEFT JOIN coaching_subjects s ON t.subject_id = s.id WHERE si.student_id = ? AND si.date BETWEEN ? AND ? ORDER BY si.date ASC, si.item_order ASC, si.id ASC");
 $sc->execute([$sid, $week_dates[0], $week_dates[6]]);
 $raw_items = $sc->fetchAll(PDO::FETCH_ASSOC);
 foreach ($week_dates as $wd) { $schedule_items[$wd] = array_values(array_filter($raw_items, function ($i) use ($wd) { return ($i['date'] ?? '') === $wd; })); }
