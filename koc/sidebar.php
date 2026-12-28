@@ -83,6 +83,7 @@ if (!empty($week_dates)) {
                 'time'     => trim((string)($item['time_note'] ?? '')),
                 'note'     => trim((string)($item['task_note'] ?? '')),
                 'resource' => (string)($item['resource_title'] ?? ''),
+                'yt'       => !empty($item['yt_library_id']),
             ];
         }
         $schedule_js[$wd] = $cleanItems;
@@ -148,7 +149,7 @@ $week_dates_js = $week_dates;
         parentPhone: "<?php echo $parent_phone_clean; ?>",
         stats: <?php echo json_encode($stats_js); ?>,
         lastExam: <?php echo json_encode($last_exam_js); ?>,
-        schedule: <?php echo json_encode($schedule_js); ?>,
+        schedule: <?php echo json_encode($schedule_js, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
         weekDates: <?php echo json_encode($week_dates_js); ?>
     };
 
@@ -211,7 +212,9 @@ $week_dates_js = $week_dates;
                     if (cat === 'TYT') { badgeBg = '#e0e7ff'; badgeFg = '#4338ca'; }
                     else if (cat === 'AYT') { badgeBg = '#f3e8ff'; badgeFg = '#7e22ce'; }
                     else if (cat === 'LGS') { badgeBg = '#ffedd5'; badgeFg = '#c2410c'; }
-                    if (item.resource) { badgeBg = '#fee2e2'; badgeFg = '#b91c1c'; badgeTxt = '📕 ' + item.resource.substring(0, 14); }
+                    if (item.resource) { badgeBg = '#fee2e2'; badgeFg = '#b91c1c'; badgeTxt = item.yt ? '📺 YOUTUBE' : '📕 ' + item.resource.substring(0, 14); }
+                    // YouTube görevinde video başlığı konunun altında okunur biçimde
+                    const ytHtml = (item.yt && item.resource) ? `<div style="font-size:7.5px; font-weight:700; color:#b91c1c; line-height:1.25; margin-top:1px;">${_pdfEsc(item.resource)}</div>` : '';
 
                     const noteHtml = item.note ? `<div style="font-size:7.5px; color:#b45309; margin-top:2px; line-height:1.2;">📝 ${_pdfEsc(item.note)}</div>` : '';
                     const timeHtml = item.time ? `<span style="font-size:8px; color:#dc2626; font-weight:800;">⏰ ${_pdfEsc(item.time)}</span>` : '<span></span>';
@@ -223,6 +226,7 @@ $week_dates_js = $week_dates;
                         `</div>` +
                         `<div style="font-size:9.5px; font-weight:900; color:#0f172a;">${_pdfEsc(item.subject) || '-'}</div>` +
                         `<div style="font-size:8.5px; color:#334155; line-height:1.25; margin-top:1px;">${_pdfEsc(item.topic)}</div>` +
+                        ytHtml +
                         noteHtml +
                         `<div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; border-top:1px dashed #e2e8f0; padding-top:3px;">` +
                             timeHtml +

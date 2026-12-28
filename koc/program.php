@@ -181,6 +181,7 @@
                                 $metricLabel = 'Video';
                                 $metricClass = 'bg-red-600 text-white';
                             }
+                            $isYtTask = !empty($item['yt_library_id']);
                             $taskNote = trim((string)($item['task_note'] ?? ''));
                             $hasStuNote = trim((string)($item['student_note'] ?? '')) !== '';
                             $noteUnread = $hasStuNote && empty($item['student_note_read_at']);
@@ -199,8 +200,8 @@
                                 <div class="flex items-center justify-between mb-1.5 gap-2">
                                     <div class="flex items-center gap-1.5 min-w-0">
                                         <?php if ($isVideoTask): ?>
-                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide bg-red-600 text-white shrink-0">🎬 VİDEO</span>
-                                        <?php if ($resourceTitle !== ''): ?>
+                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide bg-red-600 text-white shrink-0"><?php echo $isYtTask ? '📺 YOUTUBE' : '🎬 VİDEO'; ?></span>
+                                        <?php if ($resourceTitle !== '' && !$isYtTask): // YouTube başlığı uzundur: aşağıda tam satır ?>
                                         <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wide bg-red-50 text-red-600 border border-red-200 shrink-0 truncate max-w-[100px]" title="Kaynak: <?php echo htmlspecialchars($resourceTitle); ?>">
                                             <?php echo htmlspecialchars($resourceTitle); ?>
                                         </span>
@@ -234,6 +235,9 @@
                                     <div class="text-[11px] font-semibold text-[#314595] leading-snug break-words">
                                         <?php echo htmlspecialchars($subtitle); ?>
                                     </div>
+                                    <?php if ($isYtTask && $resourceTitle !== ''): ?>
+                                    <div class="text-[11px] font-semibold text-slate-600 leading-snug break-words line-clamp-2 mt-0.5" title="<?php echo htmlspecialchars($resourceTitle); ?>"><?php echo htmlspecialchars($resourceTitle); ?></div>
+                                    <?php endif; ?>
                                     <?php if ($taskNote !== ''): ?>
                                     <div class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 truncate" title="<?php echo htmlspecialchars($taskNote); ?>">
                                         📝 <?php echo htmlspecialchars($taskNote); ?>

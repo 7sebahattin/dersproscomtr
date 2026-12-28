@@ -55,6 +55,11 @@
             <span class="font-bold text-sm tracking-wide">Kaynak Havuzu <span class="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full ml-1">YENİ</span></span>
         </a>
 
+        <a href="../koc/youtube.php" class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group hover:bg-white/5 hover:text-white">
+            <span class="mr-3 text-xl">📺</span>
+            <span class="font-bold text-sm tracking-wide">YouTube Kütüphanesi</span>
+        </a>
+
         <a href="materyal.php" class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?php echo $cur == 'materyal.php' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50' : 'hover:bg-white/5 hover:text-white'; ?>">
             <span class="mr-3 text-xl">📂</span>
             <span class="font-bold text-sm tracking-wide">Kaynaklar</span>
@@ -82,6 +87,11 @@
         <a href="features.php" class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?php echo $cur == 'features.php' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50' : 'hover:bg-white/5 hover:text-white'; ?>">
             <span class="mr-3 text-xl">🚩</span>
             <span class="font-bold text-sm tracking-wide">Özellik Bayrakları</span>
+        </a>
+
+        <a href="ai_ayarlari.php" class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?php echo $cur == 'ai_ayarlari.php' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50' : 'hover:bg-white/5 hover:text-white'; ?>">
+            <span class="mr-3 text-xl">🤖</span>
+            <span class="font-bold text-sm tracking-wide">AI &amp; YouTube Ayarları</span>
         </a>
 
         <a href="rank_reference.php" class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?php echo $cur == 'rank_reference.php' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/50' : 'hover:bg-white/5 hover:text-white'; ?>">
